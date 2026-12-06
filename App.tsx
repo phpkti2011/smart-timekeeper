@@ -63,7 +63,7 @@ import { calculateDistance, getCurrentPosition, getPublicIP } from './utils/geo'
 import { generateAttendanceReport } from './services/geminiService';
 import { calculateMonthlySalary } from './utils/salaryCalculator';
 import { startOfMonth, eachDayOfInterval, endOfMonth, isFuture, isSameDay, differenceInDays, format, isSameMonth, subDays } from 'date-fns';
-import { getVirtualBirthdayBonus } from './utils/salaryCalculator';
+import { getVirtualBirthdayBonus, getBirthdayBonusForMonth } from './utils/salaryCalculator';
 import { accruesAnnualLeave, countLeaveDays, getPaidLeaveUsedThisMonth, getRemainingLeave, findOverlappingLeave, LEAVE_TYPE_LABEL, getRequestStatusText, MONTHLY_PAID_LEAVE_QUOTA } from './utils/leaveTypes';
 import { validateOTRanges, toMinuteOfDay } from './utils/otRules';
 import { parseRequestDate, formatVNDate } from './utils/dateInput';
@@ -3551,7 +3551,7 @@ const App: React.FC = () => {
                 onMonthChange={setCurrentSalaryMonth}
                 onRequestAdvance={() => handleOpenAdvanceModal(null)}
                 bonuses={(() => {
-                  const vb = getVirtualBirthdayBonus(currentUser, currentSalaryMonth);
+                  const vb = getBirthdayBonusForMonth(currentUser, currentSalaryMonth);
                   return vb ? [...bonuses, vb] : bonuses;
                 })()}
                 salaryChanges={salaryChanges}

@@ -269,7 +269,16 @@ export const SalaryView: React.FC<Props> = ({ report, user, selectedMonth, onMon
                 </div>
                 {bonusItems.length > 0 && (
                   <div className="pl-2 mt-1 space-y-0.5 border-l-2 border-green-100">
-                    {bonusItems.map((b, i) => (
+                    {bonusItems.map((b, i) => b.detail ? (
+                      // Khoản tự động (thưởng sinh nhật): chữ to hơn + dòng diễn giải để NV hiểu vì sao có
+                      <div key={i} className="text-xs text-gray-700">
+                        <div className="flex justify-between font-medium">
+                          <span>{b.reason}</span>
+                          <span className="text-green-600">{formatCurrency(b.amount)}</span>
+                        </div>
+                        <div className="text-[10px] text-gray-500">{b.detail}</div>
+                      </div>
+                    ) : (
                       <div key={i} className="text-[10px] text-gray-500 italic">
                         - {b.reason}: {formatCurrency(b.amount)}
                       </div>

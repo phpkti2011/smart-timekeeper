@@ -18,7 +18,7 @@ import {
 
 import { TIME_RULES, OT_MULTIPLIERS } from '../constants';
 import { calculateDailyStats } from '../utils/attendanceCalculator';
-import { calculateMonthlySalary } from '../utils/salaryCalculator';
+import { calculateMonthlySalary, getBirthdayBonusForMonth, isVirtualBonus } from '../utils/salaryCalculator';
 import { ArrowLeft, Calendar, DollarSign, AlertTriangle, FileText, CheckCircle2, Clock, ChevronLeft, ChevronRight, Plus, Trash2, SlidersHorizontal, Edit2, ChevronDown, Check, Search, Repeat } from 'lucide-react';
 import { SalaryView } from './SalaryView';
 import { BonusPenaltyModal } from './BonusPenaltyModal';
@@ -158,6 +158,10 @@ export const AdminEmployeeDetail: React.FC<Props> = ({
   const employeeSwapRequests = swapRequests.filter(r => r.userId === employee.id);
 
   const monthBonuses = employeeBonuses.filter(b => isSameMonth(b.date, selectedMonth));
+  // Danh sách hiển thị ở tab Thưởng & Phạt: thêm thưởng sinh nhật tự động (không có trong
+  // bảng bonuses) để Admin thấy đúng các khoản đã cộng vào lương. Khoản này chỉ xem, không sửa/xoá.
+  const birthdayBonus = getBirthdayBonusForMonth(employee, selectedMonth);
+  const monthBonusRows = birthdayBonus ? [...monthBonuses, birthdayBonus] : monthBonuses;
 
   // Filter logs for this employee
   const employeeLogs = logs.filter(log => log.userId === employee.id);
@@ -729,13 +733,13 @@ export const AdminEmployeeDetail: React.FC<Props> = ({
                 </div>
               )}
 
-              {monthBonuses.length === 0 ? (
+              {monthBonusRows.length === 0 ? (
                 <div className="bg-gray-50 rounded-xl p-8 text-center text-gray-400 border border-dashed border-gray-200 mt-10">
                   <p>Chưa có khoản điều chỉnh nào trong tháng này.</p>
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {monthBonuses.map(item => (
+                  {monthBonusRows.map(item => (
                     <div key={item.id} className="flex items-center justify-between p-3 rounded-xl border border-gray-100 bg-gray-50 hover:bg-white transition-colors">
                       <div className="flex items-center gap-3">
                         <div className={`p-2 rounded-lg ${item.type === 'BONUS' ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`}>
@@ -743,14 +747,14 @@ export const AdminEmployeeDetail: React.FC<Props> = ({
                         </div>
                         <div>
                           <div className="font-bold text-gray-800 text-sm">{item.reason}</div>
-                          <div className="text-xs text-gray-500">{format(item.date, 'dd/MM/yyyy')}</div>
+                          <div className="text-xs text-gray-500">{item.detail ?? format(item.date, 'dd/MM/yyyy')}</div>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
                         <span className={`font-bold ${item.type === 'BONUS' ? 'text-green-600' : 'text-red-500'}`}>
                           {item.type === 'BONUS' ? '+' : '-'}{formatCurrency(item.amount)}
                         </span>
-                        {!isLocked && (
+                        {!isLocked && !isVirtualBonus(item) && (
                           <>
                             <button
                               onClick={() => handleEditBonus(item)}

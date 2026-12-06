@@ -899,9 +899,16 @@ Thưởng, Phạt, Lương Đóng BH, Bảo Hiểm, Ứng Lương, Thực Lãnh`
 
 | Thâm niên | Mức thưởng |
 |-----------|-----------|
-| 1 năm | 100.000đ |
-| 2–5 năm | 200.000đ |
-| > 5 năm | 300.000đ |
+| 1 năm đến dưới 2 năm | 100.000đ |
+| 2 năm đến dưới 5 năm | 200.000đ |
+| Từ 5 năm | 300.000đ |
+
+- **Lời ghi trên bảng lương** (để NV tự hiểu, không phải hỏi): 2 dòng
+  `Thưởng sinh nhật 15/11 🎂` + `Thâm niên 1–2 năm, vào làm 03/2025 · Công ty tự động thưởng`.
+  Nhãn ghi theo khoảng ("1–2 năm"), không ghi "1 năm" trơn để NV làm 1 năm 8 tháng khỏi tưởng sai.
+- Khoản này **không lưu** trong bảng `bonuses` nên mọi màn hiển thị phải tự thêm bằng
+  `getBirthdayBonusForMonth` (đã bỏ nếu nghỉ việc trước sinh nhật, khớp đúng số đã cộng):
+  màn Lương của NV, Admin › Bảng lương, Admin › Chi tiết NV › Thưởng & Phạt (chỉ xem, không sửa/xoá).
 
 ### Thưởng/Phạt hàng loạt (Bulk)
 - Admin có thể thêm thưởng/phạt cho nhiều nhân viên cùng lúc.

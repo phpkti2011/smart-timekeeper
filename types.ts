@@ -300,6 +300,9 @@ export interface BonusFine {
   type: 'BONUS' | 'PENALTY' | 'SALARY_CONFIRM';
   reason: string;
   createdAt?: Date; // Added for grouping bulk history
+  // Dòng diễn giải thêm, chỉ có ở khoản tự động (thưởng sinh nhật) — không lưu DB.
+  // Để nhân viên tự đối chiếu được vì sao có khoản này và vì sao là mức này.
+  detail?: string;
 }
 
 export interface MonthlySalaryReport {

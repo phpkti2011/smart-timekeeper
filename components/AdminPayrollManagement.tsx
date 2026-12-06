@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { format, startOfMonth, subMonths } from 'date-fns';
 import { supabase } from '../utils/supabaseClient';
 import { UserProfile, AttendanceLog, OTRequest, LateRequest, SalaryAdvanceRequest, BonusFine, MonthlySalaryReport, Holiday, PayrollPeriod, PayrollDetail, OverrideLog, SalaryChange, LeaveRequest, SwapRequest } from '../types';
-import { calculateMonthlySalary } from '../utils/salaryCalculator';
+import { calculateMonthlySalary, getBirthdayBonusForMonth } from '../utils/salaryCalculator';
 import { isPayrollEmployee } from '../utils/employeeFilters';
 import { Download, Lock, CheckCircle, AlertTriangle, FileText, X, Gift, Users, Unlock, RotateCcw, Search, Clock, Bell } from 'lucide-react';
 import { sendPushToUser } from '../utils/pushNotifications';
@@ -530,7 +530,13 @@ export const AdminPayrollManagement: React.FC<Props> = ({
                                         bDate.getFullYear() === selectedMonth.getFullYear();
                                 });
 
-                                const bonusItems = empBonuses.filter(b => b.type === 'BONUS');
+                                // Thưởng sinh nhật không nằm trong bảng bonuses (tính tự động) nhưng
+                                // r.totalBonus đã cộng → phải thêm vào để Admin thấy lý do, không chỉ con số
+                                const birthdayBonus = getBirthdayBonusForMonth(emp, selectedMonth);
+                                const bonusItems = [
+                                    ...empBonuses.filter(b => b.type === 'BONUS'),
+                                    ...(birthdayBonus ? [birthdayBonus] : [])
+                                ];
                                 const fineItems = empBonuses.filter(b => b.type !== 'BONUS' && !b.reason?.startsWith('CONFIRMATION:'));
 
                                 return (

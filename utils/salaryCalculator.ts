@@ -168,25 +168,50 @@ export const getVirtualBirthdayBonus = (
   let amount = 0;
   let tierLabel = '';
 
+  // Nhãn ghi theo KHOẢNG, không ghi "1 năm" trơn: NV làm 1 năm 8 tháng đọc "1 năm"
+  // sẽ tưởng phần mềm tính sai thâm niên.
   if (yearsOfService >= 5) {
     amount = 300000;
-    tierLabel = '> 5 năm';
+    tierLabel = 'từ 5 năm';
   } else if (yearsOfService >= 2) {
     amount = 200000;
-    tierLabel = '2-5 năm';
+    tierLabel = '2–5 năm';
   } else {
     amount = 100000;
-    tierLabel = '1 năm';
+    tierLabel = '1–2 năm';
   }
+
+  const birthday = new Date(targetDate.getFullYear(), dob.getMonth(), dob.getDate()); // sinh nhật trong năm đang tính
+  // parseISO: đọc 'YYYY-MM-DD' theo giờ local, tránh lùi tháng ở múi giờ âm
+  const contractParsed = parseISO(employee.contractDate);
+  const joinedLabel = isNaN(contractParsed.getTime()) ? '' : `, vào làm ${format(contractParsed, 'MM/yyyy')}`;
 
   return {
     id: `virtual-birthday-${employee.id}-${format(targetDate, 'yyyy-MM')}`,
     userId: employee.id,
-    date: new Date(targetDate.getFullYear(), dob.getMonth(), dob.getDate()), // The actual birthday date in current year
+    date: birthday,
     amount: amount,
     type: 'BONUS',
-    reason: `Thưởng sinh nhật (Thâm niên ${tierLabel}) 🎂`
+    reason: `Thưởng sinh nhật ${format(birthday, 'dd/MM')} 🎂`,
+    detail: `Thâm niên ${tierLabel}${joinedLabel} · Công ty tự động thưởng`
   };
+};
+
+/** Khoản tự động (không có trong bảng bonuses) → giao diện không cho sửa/xoá. */
+export const isVirtualBonus = (b: BonusFine): boolean => b.id.startsWith('virtual-');
+
+/**
+ * Thưởng sinh nhật THỰC SỰ được cộng vào lương tháng này: như getVirtualBirthdayBonus
+ * nhưng bỏ nếu NV đã nghỉ việc trước sinh nhật. Màn hình hiển thị phải dùng hàm này
+ * (không dùng getVirtualBirthdayBonus trực tiếp) để dòng ghi chú khớp đúng con số
+ * calculateMonthlySalary đã cộng.
+ */
+export const getBirthdayBonusForMonth = (employee: UserProfile, targetDate: Date): BonusFine | null => {
+  const bonus = getVirtualBirthdayBonus(employee, targetDate);
+  if (!bonus) return null;
+  const resignDate = employee.resignationDate ? new Date(employee.resignationDate) : null;
+  if (resignDate && new Date(bonus.date) > resignDate) return null;
+  return bonus;
 };
 
 // Helper to round to nearest 1000 VND
@@ -215,15 +240,10 @@ export const calculateMonthlySalary = (
 
   // --- AUTOMATIC BONUSES ---
   // Inject Birthday Bonus if eligible (only if not resigned before birthday)
-  const birthdayBonus = getVirtualBirthdayBonus(employee, targetDate);
+  // (đã bỏ nếu nghỉ việc trước sinh nhật — xem getBirthdayBonusForMonth)
+  const birthdayBonus = getBirthdayBonusForMonth(employee, targetDate);
   let effectiveBonuses = [...bonusesFines];
-  if (birthdayBonus) {
-    // Skip birthday bonus if employee resigned before the bonus date
-    const resignDate = employee.resignationDate ? new Date(employee.resignationDate) : null;
-    if (!resignDate || new Date(birthdayBonus.date) <= resignDate) {
-      effectiveBonuses.push(birthdayBonus);
-    }
-  }
+  if (birthdayBonus) effectiveBonuses.push(birthdayBonus);
 
   const workDaysStr = employee.workDays || "1,2,3,4,5,6";
   // Phòng thủ: đơn đổi của NV khác lọt vào sẽ biến Thứ 7 của NV này thành ×2.0

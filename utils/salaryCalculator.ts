@@ -30,7 +30,7 @@ import {
   SwapRequest
 } from '../types';
 import { calculateDailyStats } from './attendanceCalculator';
-import { isPaidLeaveType } from './leaveTypes';
+import { isPaidLeaveType, accruesAnnualLeave } from './leaveTypes';
 import { resolveRestDay } from './restDay';
 
 // Helper to determine the effective salary attributes based on history
@@ -143,7 +143,14 @@ export const getVirtualBirthdayBonus = (
   employee: UserProfile,
   targetDate: Date
 ): BonusFine | null => {
-  if (!employee.dateOfBirth || !employee.contractDate) return null;
+  // Chỉ HĐ chính thức mới có thưởng sinh nhật (thử việc / Part-time / CTV không có).
+  // Dùng chung luật với phép năm: contractType rỗng (hồ sơ cũ) coi như chính thức.
+  if (!accruesAnnualLeave(employee)) return null;
+  // Thâm niên tính từ ngày ký HĐ CHÍNH THỨC, không tính thời gian thử việc (anh Phúc
+  // chốt 06/12/2026). Chưa nhập ngày này thì tạm dùng ngày vào làm — giống phép năm,
+  // để hồ sơ cũ chỉ có một ô ngày không bị mất thưởng oan.
+  const seniorityStart = employee.officialContractDate || employee.contractDate;
+  if (!employee.dateOfBirth || !seniorityStart) return null;
 
   // Cột DATE về dạng 'YYYY-MM-DD' → parseISO đọc theo giờ LOCAL. new Date('1995-03-01')
   // là nửa đêm UTC nên ở múi giờ âm sẽ lùi về 28/02 và trượt sang tháng khác.
@@ -156,13 +163,11 @@ export const getVirtualBirthdayBonus = (
   // scripts/pure.test.ts bắt được).
   if (dob.getMonth() !== targetDate.getMonth()) return null;
 
-  // Check tenure >= 1 year
-  // We compare the target month (or specifically the birthday in that year) against contract date
-  const contractDate = new Date(employee.contractDate);
-  const yearsOfService = differenceInYears(endOfMonth(targetDate), contractDate); // Use end of month to be generous? Or start? usually "at time of birthday".
-  // Let's use strict comparison against the actual birthday in the current year?
-  // Simply: differenceInYears(targetDate, contractDate) is rough.
-  // Better: >= 1 year.
+  // Thâm niên đo tới CUỐI tháng sinh nhật, phải đủ 1 năm.
+  // parseISO: đọc 'YYYY-MM-DD' theo giờ local, tránh lệch ngày ở múi giờ âm.
+  const seniorityDate = parseISO(seniorityStart);
+  if (isNaN(seniorityDate.getTime())) return null;
+  const yearsOfService = differenceInYears(endOfMonth(targetDate), seniorityDate);
   if (yearsOfService < 1) return null;
 
   let amount = 0;
@@ -183,8 +188,10 @@ export const getVirtualBirthdayBonus = (
 
   const birthday = new Date(targetDate.getFullYear(), dob.getMonth(), dob.getDate()); // sinh nhật trong năm đang tính
   // parseISO: đọc 'YYYY-MM-DD' theo giờ local, tránh lùi tháng ở múi giờ âm
-  const contractParsed = parseISO(employee.contractDate);
-  const joinedLabel = isNaN(contractParsed.getTime()) ? '' : `, vào làm ${format(contractParsed, 'MM/yyyy')}`;
+  // Ghi rõ mốc nào đang được dùng để NV tự đối chiếu được
+  const startLabel = employee.officialContractDate
+    ? `, ký HĐ chính thức ${format(seniorityDate, 'MM/yyyy')}`
+    : `, vào làm ${format(seniorityDate, 'MM/yyyy')}`;
 
   return {
     id: `virtual-birthday-${employee.id}-${format(targetDate, 'yyyy-MM')}`,
@@ -193,7 +200,7 @@ export const getVirtualBirthdayBonus = (
     amount: amount,
     type: 'BONUS',
     reason: `Thưởng sinh nhật ${format(birthday, 'dd/MM')} 🎂`,
-    detail: `Thâm niên ${tierLabel}${joinedLabel} · Công ty tự động thưởng`
+    detail: `Thâm niên ${tierLabel}${startLabel} · Công ty tự động thưởng`
   };
 };
 

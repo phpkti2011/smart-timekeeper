@@ -585,6 +585,14 @@ export const calculateDailyStats = (
     isRest ? OT_MULTIPLIERS.SUNDAY : OT_MULTIPLIERS.WEEKDAY
   );
 
+  // Ngày nghỉ tuần (CN, hoặc T7 đã đổi) KHÔNG tính trễ: không có giờ vào ca bắt buộc,
+  // đi làm là tăng ca ×2.0. Trước đây vẫn đếm → NV đi làm thêm CN lúc 08:10 bị cộng
+  // 1 lần trễ trong tháng và có thể mất 20–100% phụ cấp (anh Phúc chốt 06/12/2026).
+  if (isRest) {
+    isLate = false;
+    totalLateMinutes = 0;
+  }
+
   const relevantLateRequest = lateRequests.find(r => isSameDay(r.date, date));
   const isExcused = isLate && relevantLateRequest?.status === 'APPROVED';
 

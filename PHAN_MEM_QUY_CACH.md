@@ -335,6 +335,10 @@ khoảng này hẹp lại nên khai bù buổi tối vẫn lọt — đúng ca c
 ### Ngưỡng trễ
 - **Buffer**: 5 phút (đến 08:05 hoặc 13:35 vẫn OK).
 - Sau buffer → Tính trễ **TOÀN BỘ** thời gian (tính từ giờ bắt đầu ca, không phải từ buffer).
+- Trễ cả sáng lẫn chiều cùng một ngày = **1 lần**.
+- **Ngày nghỉ tuần (CN, hoặc T7 đã đổi) KHÔNG tính trễ** (chốt 06/12/2026): đi làm ngày đó là
+  tăng ca ×2.0, không có giờ vào ca bắt buộc. Trước đây vẫn đếm, nên NV đi làm thêm CN lúc 08:10
+  bị cộng 1 lần trễ và có thể mất 20–100% phụ cấp. CN làm bù theo đơn đổi là ngày thường → vẫn tính trễ.
 
 ### Bậc phạt đi trễ (theo tháng)
 | Lần trễ/tháng | Hình phạt |
@@ -895,7 +899,14 @@ Thưởng, Phạt, Lương Đóng BH, Bảo Hiểm, Ứng Lương, Thực Lãnh`
   đúng tháng. Hệ quả: từ tháng chưa chốt đầu tiên sau khi deploy, nhân viên đủ thâm niên sẽ
   **tự có** thưởng sinh nhật trong bảng lương; nếu Admin từng thêm tay khoản này thì phải
   xoá bản thêm tay để khỏi trùng. Tháng đã chốt không đổi.
-- Điều kiện: Thâm niên ≥ 1 năm + Hợp đồng chính thức + Có ngày sinh + Có ngày ký HĐ.
+- Điều kiện (chốt 06/12/2026, trước đó code **không** kiểm tra loại HĐ và tính từ ngày vào làm):
+  - Loại HĐ = **Hợp đồng chính thức** (thử việc / Part-time / CTV không có). Loại HĐ để trống
+    (hồ sơ cũ) coi như chính thức — dùng chung `accruesAnnualLeave` với phép năm.
+  - Thâm niên ≥ 1 năm, tính từ **ngày ký HĐ chính thức** (`officialContractDate`) đến **cuối
+    tháng sinh nhật**. Chưa nhập ngày này → tạm dùng `contractDate` (giống phép năm).
+  - Có ngày sinh.
+- Hệ quả khi deploy: tháng **chưa chốt** của NV có thời gian thử việc dài có thể **giảm bậc hoặc
+  mất** thưởng sinh nhật. Tháng đã chốt không đổi.
 
 | Thâm niên | Mức thưởng |
 |-----------|-----------|
@@ -904,7 +915,8 @@ Thưởng, Phạt, Lương Đóng BH, Bảo Hiểm, Ứng Lương, Thực Lãnh`
 | Từ 5 năm | 300.000đ |
 
 - **Lời ghi trên bảng lương** (để NV tự hiểu, không phải hỏi): 2 dòng
-  `Thưởng sinh nhật 15/11 🎂` + `Thâm niên 1–2 năm, vào làm 03/2025 · Công ty tự động thưởng`.
+  `Thưởng sinh nhật 15/11 🎂` + `Thâm niên 1–2 năm, ký HĐ chính thức 05/2025 · Công ty tự động thưởng`
+  (chưa nhập ngày ký chính thức thì ghi `vào làm MM/yyyy` — ghi đúng mốc đang dùng để NV đối chiếu).
   Nhãn ghi theo khoảng ("1–2 năm"), không ghi "1 năm" trơn để NV làm 1 năm 8 tháng khỏi tưởng sai.
 - Khoản này **không lưu** trong bảng `bonuses` nên mọi màn hiển thị phải tự thêm bằng
   `getBirthdayBonusForMonth` (đã bỏ nếu nghỉ việc trước sinh nhật, khớp đúng số đã cộng):

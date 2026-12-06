@@ -700,6 +700,47 @@ test('getVirtualBirthdayBonus: đổi ngày sinh làm thưởng nhảy sang thá
   assert.equal(getVirtualBirthdayBonus({ ...emp, dateOfBirth: null }, D('2026-03-01')), null); // chính là bug cũ ở màn Lương
 });
 
+test('Đi trễ: ngày nghỉ tuần (CN, T7 đã đổi) không tính trễ; ngày làm bình thường vẫn tính', () => {
+  const lateDay = (iso: string): AttendanceLog[] => [
+    mkLog(iso, '08:10', AttendanceType.IN_MORNING),
+    mkLog(iso, '12:00', AttendanceType.OUT_MORNING),
+  ];
+  // Chủ Nhật vào 08:10 → không trễ, nhưng vẫn được tính tăng ca ×2.0
+  const sun = daily(SUN, lateDay(SUN));
+  assert.equal(sun.isLate, false);
+  assert.equal(sun.lateMinutes, 0);
+  assert.ok(sun.otBreakdown.totalConvertedDays > 0);
+  // Thứ 7 đã đổi thành ngày nghỉ → không trễ; CN làm bù thành ngày thường → vẫn trễ
+  assert.equal(daily(SAT, lateDay(SAT), [SWAP]).isLate, false);
+  assert.equal(daily(SUN, lateDay(SUN), [SWAP]).isLate, true);
+  // Ngày thường vẫn tính trễ như cũ
+  assert.equal(daily('2025-11-07', lateDay('2025-11-07')).isLate, true);
+  // Cả tháng: 1 lần trễ ngày thường + 1 lần vào trễ ngày CN → chỉ 1 lần (không mất 20% phụ cấp)
+  const logs = [...monthLogs(NOV, { skip: ['2025-11-07'] }), ...lateDay('2025-11-07'), ...lateDay(SUN)];
+  assert.equal(salary(NOV, logs).totalLateCount, 1);
+});
+
+test('Thưởng sinh nhật: chỉ HĐ chính thức, thâm niên tính từ ngày ký HĐ chính thức', () => {
+  const NOV26 = D('2026-11-01');
+  const base: UserProfile = { ...PEMP, dateOfBirth: '2000-11-15', contractDate: '2024-03-01', officialContractDate: null };
+  // Chưa nhập ngày ký chính thức → tạm tính từ ngày vào làm: 2 năm 8 tháng → 200k
+  const fallback = getVirtualBirthdayBonus(base, NOV26)!;
+  assert.equal(fallback.amount, 200000);
+  assert.match(fallback.detail!, /vào làm 03\/2024/);
+  // Thử việc 03/2024, ký chính thức 05/2025 → 1 năm 6 tháng → 100k, ghi rõ mốc chính thức
+  const official = getVirtualBirthdayBonus({ ...base, officialContractDate: '2025-05-01' }, NOV26)!;
+  assert.equal(official.amount, 100000);
+  assert.match(official.detail!, /ký HĐ chính thức 05\/2025/);
+  // Ký chính thức chưa đủ 1 năm → không có thưởng dù đã vào làm lâu
+  assert.equal(getVirtualBirthdayBonus({ ...base, officialContractDate: '2026-01-01' }, NOV26), null);
+  // Thử việc / CTV / Part-time → không có thưởng
+  assert.equal(getVirtualBirthdayBonus({ ...base, contractType: 'Hợp đồng thử việc' }, NOV26), null);
+  assert.equal(getVirtualBirthdayBonus({ ...base, contractType: 'CTV' }, NOV26), null);
+  assert.equal(getVirtualBirthdayBonus({ ...base, contractType: 'Part-time' }, NOV26), null);
+  // Hồ sơ cũ chưa nhập loại HĐ → coi như chính thức (giống phép năm)
+  assert.equal(getVirtualBirthdayBonus({ ...base, contractType: undefined as any }, NOV26)!.amount, 200000);
+});
+
 test('computeCoverCrop: cắt vuông căn giữa; ảnh nhỏ hơn đích thì không phóng to', () => {
   assert.deepEqual(computeCoverCrop(1200, 800, 512), { sx: 200, sy: 0, sw: 800, sh: 800, dw: 512, dh: 512 });
   assert.deepEqual(computeCoverCrop(800, 1200, 512), { sx: 0, sy: 200, sw: 800, sh: 800, dw: 512, dh: 512 });

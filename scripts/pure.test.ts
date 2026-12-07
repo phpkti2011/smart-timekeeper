@@ -23,7 +23,7 @@ import {
   groupPushMessages, findDutyHoliday, summarizeSunday, describeSundayDuty, EMPTY_WEEKEND_SCHEDULE
 } from '../utils/weekendGroups';
 import { calculateDailyStats } from '../utils/attendanceCalculator';
-import { calculateMonthlySalary, getVirtualBirthdayBonus } from '../utils/salaryCalculator';
+import { calculateMonthlySalary, getVirtualBirthdayBonus, computeInsuranceDeduction } from '../utils/salaryCalculator';
 import { countLeaveDays, leaveDayMap, findOverlappingLeave, maternityLeaveFromReturnDate, MATERNITY_LEAVE_REASON, explainLeaveDays } from '../utils/leaveTypes';
 import {
   normalizeName, normalizePhone, validateName, validateDateOfBirth, validatePhone, warnPhonePrefix,
@@ -973,4 +973,36 @@ test('summarizeReminder: liệt kê đúng người chưa bật thông báo và 
   assert.match(mixed.message, /Chưa bật thông báo \(1\)[^]*• Bình/);
   assert.match(mixed.message, /Gửi lỗi \(1\)[^]*• Chi/);
   assert.doesNotMatch(mixed.message, /• An/);
+});
+
+test('Bảo hiểm: 10,5% tách BHXH/BHYT/BHTN, cộng đúng tổng', () => {
+  const a = computeInsuranceDeduction(5_000_000, 26, null, D(NOV));
+  assert.deepEqual([a.total, a.bhxh, a.bhyt, a.bhtn], [525_000, 400_000, 75_000, 50_000]);
+  // Lẻ: 4.960.000 → tổng 521.000 giữ như cũ, 3 dòng vẫn cộng đúng
+  const b = computeInsuranceDeduction(4_960_000, 26, null, D(NOV));
+  assert.equal(b.total, 521_000);
+  assert.equal(b.bhxh + b.bhyt + b.bhtn, b.total);
+  assert.equal(b.exemptReason, undefined);
+});
+
+test('Bảo hiểm: tháng nghỉ việc dưới 14 công không trừ, từ 14 công trừ đủ', () => {
+  const emp = { ...EMP, insuranceSalary: 5_000_000 };
+  const run = (resign: string) => calculateMonthlySalary(
+    D(NOV), monthLogs(NOV), [], [], [], [], { ...emp, resignationDate: resign }, [], [], [], [], []);
+  // Nghỉ 05/11/2025 → 4 công (T7 01, T2–T4 03–05)
+  const early = run('2025-11-05');
+  assert.equal(early.totalActualWorkDays, 4);
+  assert.equal(early.insuranceDeduction, 0);
+  assert.match(early.insuranceBreakdown!.exemptReason!, /05\/11\/2025/);
+  // Nghỉ 17/11/2025 → 14 công: biên, trừ đủ
+  const edge = run('2025-11-17');
+  assert.equal(edge.totalActualWorkDays, 14);
+  assert.equal(edge.insuranceDeduction, 525_000);
+  // Nghỉ 15/11/2025 → 13 công: không trừ
+  assert.equal(run('2025-11-15').insuranceDeduction, 0);
+  // Đang làm (không có ngày nghỉ việc) thì vẫn trừ đủ dù ít công
+  const working = calculateMonthlySalary(D(NOV), monthLogs(NOV).slice(0, 8), [], [], [], [], emp, [], [], [], [], []);
+  assert.equal(working.insuranceDeduction, 525_000);
+  // Nghỉ việc tháng sau → tháng này trừ bình thường
+  assert.equal(run('2025-12-10').insuranceDeduction, 525_000);
 });

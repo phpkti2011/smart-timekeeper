@@ -303,9 +303,20 @@ export const SalaryView: React.FC<Props> = ({ report, user, selectedMonth, onMon
             <h3 className="text-sm font-bold text-gray-800">Khoản Khấu Trừ</h3>
           </div>
           <div className="p-5 space-y-3">
-            <div className="flex justify-between text-sm">
-              <span className="text-gray-600">BHXH (10.5%)</span>
-              <span className="font-semibold text-red-500">-{formatCurrency(report.insuranceDeduction)}</span>
+            <div className="flex flex-col gap-0.5">
+              <div className="flex justify-between text-sm">
+                <span className="text-gray-600">Bảo hiểm (10,5%)</span>
+                <span className="font-semibold text-red-500">-{formatCurrency(report.insuranceDeduction)}</span>
+              </div>
+              {report.insuranceBreakdown?.exemptReason ? (
+                <span className="text-xs text-gray-500 italic">{report.insuranceBreakdown.exemptReason}</span>
+              ) : report.insuranceBreakdown && report.insuranceDeduction > 0 && (
+                <div className="text-xs text-gray-500 pl-3 space-y-0.5">
+                  <div className="flex justify-between"><span>BHXH 8%</span><span>-{formatCurrency(report.insuranceBreakdown.bhxh)}</span></div>
+                  <div className="flex justify-between"><span>BHYT 1,5%</span><span>-{formatCurrency(report.insuranceBreakdown.bhyt)}</span></div>
+                  <div className="flex justify-between"><span>BHTN 1%</span><span>-{formatCurrency(report.insuranceBreakdown.bhtn)}</span></div>
+                </div>
+              )}
             </div>
 
             {/* Late Penalty & Fines */}

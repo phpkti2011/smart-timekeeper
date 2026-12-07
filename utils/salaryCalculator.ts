@@ -226,6 +226,48 @@ const roundToThousands = (amount: number): number => {
   return Math.round(amount / 1000) * 1000;
 };
 
+/** Số ngày công tối thiểu trong tháng nghỉ việc để vẫn phải đóng bảo hiểm. */
+export const INSURANCE_MIN_PAID_DAYS = 14;
+
+export interface InsuranceBreakdown {
+  total: number;
+  bhxh: number; // 8%
+  bhyt: number; // 1,5%
+  bhtn: number; // 1%
+  /** Có giá trị khi tháng này không trừ bảo hiểm — dòng giải thích cho bảng lương. */
+  exemptReason?: string;
+}
+
+/**
+ * Phần bảo hiểm nhân viên đóng: BHXH 8% + BHYT 1,5% + BHTN 1% = 10,5% lương đóng BH.
+ *
+ * Tháng nghỉ việc: theo hướng dẫn BHXH, ai không làm việc và không hưởng lương
+ * từ 14 ngày trở lên trong tháng thì tháng đó không đóng. Ở đây chỉ áp cho
+ * nhân viên ĐÃ NGHỈ VIỆC (anh Phúc chốt 07/12/2026), dùng công hưởng lương
+ * (đi làm + phép có lương + lễ) so với 14. Người đang làm mà nghỉ không lương
+ * dài vẫn trừ đủ — Admin tự xử lý nếu cần.
+ *
+ * Làm tròn: tổng giữ nguyên như trước (10,5% rồi tròn nghìn) để không đổi số
+ * cũ; BHYT, BHTN tròn nghìn riêng, BHXH = phần còn lại để 3 dòng cộng đúng tổng.
+ */
+export const computeInsuranceDeduction = (
+  insuranceSalary: number,
+  paidDays: number,
+  resignationDate: Date | null,
+  targetDate: Date
+): InsuranceBreakdown => {
+  if (resignationDate && resignationDate <= endOfMonth(targetDate) && paidDays < INSURANCE_MIN_PAID_DAYS) {
+    return {
+      total: 0, bhxh: 0, bhyt: 0, bhtn: 0,
+      exemptReason: `Nghỉ việc ${format(resignationDate, 'dd/MM/yyyy')}, tháng này làm ${paidDays} công (dưới ${INSURANCE_MIN_PAID_DAYS}) nên không đóng BH`,
+    };
+  }
+  const total = roundToThousands(insuranceSalary * 0.105);
+  const bhyt = roundToThousands(insuranceSalary * 0.015);
+  const bhtn = roundToThousands(insuranceSalary * 0.01);
+  return { total, bhxh: total - bhyt - bhtn, bhyt, bhtn };
+};
+
 export const calculateMonthlySalary = (
   targetDate: Date,
   logs: AttendanceLog[],
@@ -481,8 +523,11 @@ export const calculateMonthlySalary = (
 
   latePenalty = roundToThousands(latePenalty);
 
-  // Insurance
-  const insuranceDeduction = roundToThousands(effectiveAttributes.insuranceSalary * 0.105); // 10.5% (Using History)
+  // Insurance — 10,5% lương đóng BH (theo lịch sử lương); tháng nghỉ việc dưới 14 công thì không trừ
+  const insurance = computeInsuranceDeduction(
+    effectiveAttributes.insuranceSalary, totalActualWorkDays, employeeResignDate, targetDate
+  );
+  const insuranceDeduction = insurance.total;
 
 
 
@@ -514,6 +559,7 @@ export const calculateMonthlySalary = (
     totalBonus,
     latePenalty,
     insuranceDeduction,
+    insuranceBreakdown: insurance,
     totalAdvances,
     otherFines,
     netSalary,

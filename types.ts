@@ -328,6 +328,8 @@ export interface MonthlySalaryReport {
   // Deductions
   latePenalty: number; // TienTruPhuCap
   insuranceDeduction: number; // 10.5%
+  /** Tách BHXH 8% / BHYT 1,5% / BHTN 1%, và lý do miễn nếu tháng nghỉ việc dưới 14 công. */
+  insuranceBreakdown?: { total: number; bhxh: number; bhyt: number; bhtn: number; exemptReason?: string };
   totalAdvances: number; // TruUngLuong
   otherFines: number; // TruPhatKhac
 

@@ -861,6 +861,24 @@ insuranceDeduction = insuranceSalary × 10.5%
 ```
 - `insuranceSalary` ở đây là mức **hiệu lực của tháng đang tính** (`effectiveInsuranceSalary`,
   tra lịch sử `salary_changes`, xem §13), không phải giá trị hiện tại trên hồ sơ.
+- Hàm `computeInsuranceDeduction` (salaryCalculator.ts). Tách 3 mục, trả trong `insuranceBreakdown`:
+  BHXH 8% + BHYT 1,5% + BHTN 1% (phần nhân viên đóng theo luật). Tổng vẫn là `insuranceSalary × 10,5%`
+  làm tròn nghìn như trước. BHYT và BHTN tròn nghìn riêng, **BHXH = tổng − BHYT − BHTN**, để 3 dòng
+  luôn cộng đúng tổng (VD 4.960.000 → 521.000 = 397.000 + 74.000 + 50.000).
+- **Tháng nghỉ việc dưới 14 công thì không trừ** (anh Phúc chốt 07/12/2026, theo quy định BHXH: không
+  làm việc và không hưởng lương từ 14 ngày trở lên trong tháng thì không đóng). Điều kiện:
+  có `resignationDate` ≤ cuối tháng đang tính **và** `totalActualWorkDays` (đi làm + phép có lương + lễ)
+  **< 14**. Đủ 14 công thì trừ đủ, không chia theo tỷ lệ. Bảng lương ghi lý do (`exemptReason`).
+
+  | Nghỉ việc (tháng 11/2025, BH 5.000.000đ) | Công | Trừ BH |
+  |---|---|---|
+  | 05/11 | 4 | 0đ |
+  | 15/11 | 13 | 0đ |
+  | 17/11 | 14 | 525.000đ |
+  | Chưa nghỉ việc, chỉ đi 8 công | 8 | 525.000đ |
+
+  Người **đang làm** mà nghỉ không lương dài (≥14 ngày) vẫn bị trừ đủ: luật cũng miễn, nhưng anh Phúc
+  chỉ yêu cầu cho người nghỉ việc. Gặp ca này thì Admin tự xử lý.
 
 #### Xuất Excel Tổng (tab Lương, Admin)
 File CSV `Bang_Luong_Thang_MM_yyyy.csv` (UTF-8 có BOM, Excel mở được). Các cột theo thứ tự:
@@ -868,7 +886,8 @@ File CSV `Bang_Luong_Thang_MM_yyyy.csv` (UTF-8 có BOM, Excel mở được). C�
 Thưởng, Phạt, Lương Đóng BH, Bảo Hiểm, Ứng Lương, Thực Lãnh`.
 - **Lương Đóng BH** = `effectiveInsuranceSalary` của tháng đang xem; **để trống** nếu nhân viên
   không có mức đóng BH (không ghi 0). **Bảo Hiểm** = mức này × 10,5% (làm tròn nghìn), nên dòng
-  nào Lương Đóng BH trống thì Bảo Hiểm bằng 0.
+  nào Lương Đóng BH trống thì Bảo Hiểm bằng 0. Tháng nghỉ việc dưới 14 công thì Bảo Hiểm = 0
+  dù cột Lương Đóng BH vẫn có số.
 - Đừng "sửa" thành `emp.insuranceSalary`: giá trị trên hồ sơ là mức hiện tại, xuất bảng lương
   tháng cũ sẽ ra số sai nếu mức BH đã đổi giữa chừng.
 

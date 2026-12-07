@@ -704,6 +704,13 @@ export const AdminPayrollManagement: React.FC<Props> = ({
                                                 </span>
                                                 <span className="font-bold text-red-500">-{Math.round(r.insuranceDeduction).toLocaleString('vi-VN')}</span>
                                             </div>
+                                            {r.insuranceBreakdown?.exemptReason ? (
+                                                <div className="text-[11px] text-gray-400 italic pl-4 -mt-1">{r.insuranceBreakdown.exemptReason}</div>
+                                            ) : r.insuranceBreakdown && r.insuranceDeduction > 0 && (
+                                                <div className="text-[11px] text-gray-400 pl-4 -mt-1">
+                                                    BHXH 8%: {r.insuranceBreakdown.bhxh.toLocaleString('vi-VN')} · BHYT 1,5%: {r.insuranceBreakdown.bhyt.toLocaleString('vi-VN')} · BHTN 1%: {r.insuranceBreakdown.bhtn.toLocaleString('vi-VN')}
+                                                </div>
+                                            )}
 
                                             {/* NEW: Pre-Advance Total */}
                                             <div className="flex justify-between items-center bg-indigo-50 p-2 rounded-lg my-1 border border-indigo-100 shadow-sm">

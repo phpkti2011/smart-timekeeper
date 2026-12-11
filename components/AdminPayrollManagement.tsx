@@ -10,6 +10,7 @@ import { reminderBlockReason, buildSalaryReminder, classifyPushResult, summarize
 import { BulkBonusModal } from './BulkBonusModal';
 import { ConfirmDialog } from './ConfirmDialog';
 import { LateReport } from './LateReport';
+import { PayrollDesktopTable } from './PayrollDesktopTable';
 
 interface Props {
     employees: UserProfile[];
@@ -345,13 +346,44 @@ export const AdminPayrollManagement: React.FC<Props> = ({
         }
     };
 
+    // Nút chuyển tab dùng chung cho hàng tiêu đề (máy tính) và khối riêng (điện thoại)
+    const tabButtons = (
+        <>
+                <button
+                    onClick={() => setActiveTab('CURRENT')}
+                    className={`flex-1 py-2 lg:px-4 lg:whitespace-nowrap text-sm font-bold rounded-xl transition-all ${activeTab === 'CURRENT' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                >
+                    <FileText size={16} className="inline mr-1.5 -mt-0.5" />
+                    Bảng Lương
+                </button>
+                <button
+                    onClick={() => setActiveTab('LATE_REPORT')}
+                    className={`flex-1 py-2 lg:px-4 lg:whitespace-nowrap text-sm font-bold rounded-xl transition-all ${activeTab === 'LATE_REPORT' ? 'bg-white text-amber-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                >
+                    <Clock size={16} className="inline mr-1.5 -mt-0.5" />
+                    Báo Cáo Trễ
+                </button>
+                <button
+                    onClick={() => setActiveTab('HISTORY')}
+                    className={`flex-1 py-2 lg:px-4 lg:whitespace-nowrap text-sm font-bold rounded-xl transition-all ${activeTab === 'HISTORY' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                >
+                    <Lock size={16} className="inline mr-1.5 -mt-0.5" />
+                    Lịch Sử
+                </button>
+        </>
+    );
+
     return (
-        <div className="space-y-6 pb-20">
-            {/* Header Area */}
-            <div className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 flex flex-col md:flex-row justify-between items-center gap-4">
-                <div>
-                    <h2 className="text-xl font-bold text-gray-800">Quản Lý Lương & Chốt Lương</h2>
-                    <p className="text-gray-500 text-sm">Xem trước, xuất báo cáo và khóa sổ lương tháng.</p>
+        <div className="space-y-6 lg:space-y-4 pb-20 lg:pb-4">
+            {/* Header Area — máy tính: tiêu đề, tab, tháng, tổng kết trên MỘT hàng */}
+            <div className="bg-white p-5 lg:p-4 rounded-3xl lg:rounded-2xl shadow-sm border border-gray-100 flex flex-col md:flex-row justify-between items-center gap-4">
+                <div className="lg:shrink-0">
+                    <h2 className="text-xl lg:text-lg font-bold text-gray-800">Quản Lý Lương & Chốt Lương</h2>
+                    <p className="text-gray-500 text-sm lg:text-xs">Xem trước, xuất báo cáo và khóa sổ lương tháng.</p>
+                </div>
+
+                <div className="hidden lg:flex bg-gray-100 p-1 rounded-xl">
+                    {tabButtons}
                 </div>
 
                 <div className="flex items-center gap-3">
@@ -371,11 +403,17 @@ export const AdminPayrollManagement: React.FC<Props> = ({
                     >
                         &gt;
                     </button>
+                    <button
+                        onClick={() => setIsSummaryModalOpen(true)}
+                        className="hidden lg:flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-indigo-100 text-indigo-700 font-bold text-sm hover:bg-indigo-50 hover:border-indigo-300 transition"
+                    >
+                        <FileText size={16} /> Tổng kết tháng
+                    </button>
                 </div>
             </div>
 
-            {/* Salary Summary Button (User Requested) */}
-            <div className="flex justify-center">
+            {/* Salary Summary Button (User Requested) — điện thoại */}
+            <div className="flex justify-center lg:hidden">
                 <button
                     onClick={() => setIsSummaryModalOpen(true)}
                     className="bg-white border-2 border-indigo-100 hover:border-indigo-300 hover:bg-indigo-50 text-indigo-700 px-8 py-3 rounded-2xl font-bold shadow-sm transition-all active:scale-95 flex flex-col items-center gap-1 w-full max-w-sm"
@@ -385,29 +423,9 @@ export const AdminPayrollManagement: React.FC<Props> = ({
                 </button>
             </div>
 
-            {/* Tab Switcher */}
-            <div className="flex bg-gray-200/50 p-1 rounded-2xl w-full max-w-md mx-auto">
-                <button
-                    onClick={() => setActiveTab('CURRENT')}
-                    className={`flex-1 py-2 text-sm font-bold rounded-xl transition-all ${activeTab === 'CURRENT' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-                >
-                    <FileText size={16} className="inline mr-1.5 -mt-0.5" />
-                    Bảng Lương
-                </button>
-                <button
-                    onClick={() => setActiveTab('LATE_REPORT')}
-                    className={`flex-1 py-2 text-sm font-bold rounded-xl transition-all ${activeTab === 'LATE_REPORT' ? 'bg-white text-amber-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-                >
-                    <Clock size={16} className="inline mr-1.5 -mt-0.5" />
-                    Báo Cáo Trễ
-                </button>
-                <button
-                    onClick={() => setActiveTab('HISTORY')}
-                    className={`flex-1 py-2 text-sm font-bold rounded-xl transition-all ${activeTab === 'HISTORY' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
-                >
-                    <Lock size={16} className="inline mr-1.5 -mt-0.5" />
-                    Lịch Sử
-                </button>
+            {/* Tab Switcher — điện thoại (máy tính nằm trong hàng tiêu đề) */}
+            <div className="flex bg-gray-200/50 p-1 rounded-2xl w-full max-w-md mx-auto lg:hidden">
+                {tabButtons}
             </div>
 
             {successMsg && (
@@ -419,7 +437,18 @@ export const AdminPayrollManagement: React.FC<Props> = ({
             {/* View: Current Payroll */}
             {activeTab === 'CURRENT' && (
                 <div className="animate-fade-in space-y-4">
-                    <div className="flex items-center gap-3 justify-end">
+                    <div className="flex items-center gap-3 justify-end lg:items-start">
+                        {/* Ô tìm kiếm cùng hàng với các nút — chỉ máy tính */}
+                        <div className="relative hidden lg:block flex-1 max-w-sm mr-auto">
+                            <Search size={18} className="text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                                type="text"
+                                placeholder="Tìm kiếm nhân viên..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 bg-white focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200 transition-all outline-none text-sm"
+                            />
+                        </div>
                         {isLocked ? (
                             <button
                                 onClick={() => {
@@ -493,8 +522,8 @@ export const AdminPayrollManagement: React.FC<Props> = ({
                         </button>
                     </div>
 
-                    {/* NEW: Search Bar */}
-                    <div className="relative">
+                    {/* NEW: Search Bar — điện thoại */}
+                    <div className="relative lg:hidden">
                         <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                             <Search size={18} className="text-gray-400" />
                         </div>
@@ -507,7 +536,22 @@ export const AdminPayrollManagement: React.FC<Props> = ({
                         />
                     </div>
 
-                    <div className="grid grid-cols-1 gap-4">
+                    {/* Máy tính: bảng tính đủ cột (điện thoại vẫn dùng thẻ bên dưới) */}
+                    <div className="hidden lg:block">
+                        <PayrollDesktopTable
+                            details={report?.details || []}
+                            employees={employees}
+                            bonuses={bonuses}
+                            selectedMonth={selectedMonth}
+                            searchTerm={searchTerm}
+                            isLocked={isLocked}
+                            isReminding={isReminding}
+                            onRemind={(emp) => handleRemind([emp])}
+                            onRevertConfirm={(id) => setRevertConfirmId(id)}
+                        />
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 lg:hidden">
                         {report?.details
                             .filter(d => {
                                 const emp = employees.find(e => e.id === d.empId);
@@ -797,7 +841,7 @@ export const AdminPayrollManagement: React.FC<Props> = ({
             {/* Modal: Salary Summary */}
             {isSummaryModalOpen && report && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 animate-fade-in">
-                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
+                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-lg lg:max-w-2xl overflow-hidden flex flex-col max-h-[90vh]">
                         <div className="bg-indigo-600 p-5 flex justify-between items-center text-white shrink-0">
                             <div>
                                 <h3 className="font-bold text-xl">Tổng kết chi phí lương</h3>

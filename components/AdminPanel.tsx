@@ -124,7 +124,7 @@ export const AdminPanel: React.FC<Props> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className={`bg-white rounded-2xl w-full ${activeTab === 'GROUPS' ? 'max-w-md' : 'max-w-sm'} overflow-hidden shadow-2xl flex flex-col max-h-[85vh]`}>
+      <div className={`bg-white rounded-2xl w-full ${activeTab === 'GROUPS' ? 'max-w-md' : 'max-w-sm'} lg:max-w-2xl overflow-hidden shadow-2xl flex flex-col max-h-[85vh]`}>
         <div className="bg-slate-800 p-4 flex justify-between items-center text-white shrink-0">
           <div className="flex items-center gap-2">
             <Server size={20} />

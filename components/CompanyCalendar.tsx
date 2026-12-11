@@ -183,7 +183,7 @@ export const CompanyCalendar: React.FC<Props> = ({ leaveRequests, swapRequests =
   const weekDays = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
   return (
-    <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden min-h-[60vh] relative z-10 flex flex-col pb-20">
+    <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden min-h-[60vh] relative z-10 flex flex-col pb-20 lg:pb-6">
 
       {/* Header */}
       <div className="p-5 border-b border-gray-100 bg-white sticky top-0 z-20 shadow-sm flex items-center justify-between">
@@ -214,7 +214,7 @@ export const CompanyCalendar: React.FC<Props> = ({ leaveRequests, swapRequests =
         {/* Weekday Header */}
         <div className="grid grid-cols-7 mb-2">
           {weekDays.map((day, index) => (
-            <div key={day} className={`text-center text-xs font-bold py-2 ${index === 6 ? 'text-red-500' : 'text-gray-500'}`}>
+            <div key={day} className={`text-center text-xs lg:text-sm font-bold py-2 ${index === 6 ? 'text-red-500' : 'text-gray-500'}`}>
               {day}
             </div>
           ))}
@@ -236,10 +236,10 @@ export const CompanyCalendar: React.FC<Props> = ({ leaveRequests, swapRequests =
             return (
               <div
                 key={day.toISOString()}
-                className={`min-h-[80px] bg-white p-1 flex flex-col relative ${!isCurrentMonth ? 'bg-gray-50' : ''}`}
+                className={`min-h-[80px] lg:min-h-[120px] bg-white p-1 lg:p-1.5 flex flex-col relative ${!isCurrentMonth ? 'bg-gray-50' : ''}`}
               >
                 {/* Day Number */}
-                <div className={`text-right text-xs mb-1 p-1 ${!isCurrentMonth ? 'text-gray-300' : isSun ? 'text-red-400' : 'text-gray-600'}`}>
+                <div className={`text-right text-xs lg:text-sm mb-1 p-1 ${!isCurrentMonth ? 'text-gray-300' : isSun ? 'text-red-400' : 'text-gray-600'}`}>
                   <span className={`${isToday ? 'bg-blue-500 text-white w-6 h-6 inline-flex items-center justify-center rounded-full font-bold' : ''}`}>
                     {format(day, 'd')}
                   </span>
@@ -251,7 +251,7 @@ export const CompanyCalendar: React.FC<Props> = ({ leaveRequests, swapRequests =
                   {/* Nhóm làm Chủ Nhật (lịch luân phiên A/B) */}
                   {dutyGroup && (
                     <div
-                      className={`bg-amber-500 text-white text-[10px] px-1 py-0.5 rounded shadow-sm text-center leading-tight font-bold ${isMyDuty ? 'ring-2 ring-amber-800' : ''}`}
+                      className={`bg-amber-500 text-white text-[10px] lg:text-xs px-1 lg:px-1.5 py-0.5 rounded shadow-sm text-center leading-tight font-bold ${isMyDuty ? 'ring-2 ring-amber-800' : ''}`}
                       title={`${weekendGroupLabel(dutyGroup)} làm Chủ Nhật (nghỉ bù Thứ 7 trước đó)${isMyDuty ? ' — nhóm của bạn' : ''}`}
                     >
                       👥 {weekendGroupLabel(dutyGroup)} làm
@@ -260,14 +260,14 @@ export const CompanyCalendar: React.FC<Props> = ({ leaveRequests, swapRequests =
 
                   {/* Birthdays */}
                   {birthdays.map(emp => (
-                    <div key={emp.id} className="bg-pink-100 text-pink-600 text-[10px] px-1 py-0.5 rounded shadow-sm text-center leading-tight font-bold flex items-center justify-center gap-1" title={`Sinh nhật ${emp.name}`}>
+                    <div key={emp.id} className="bg-pink-100 text-pink-600 text-[10px] lg:text-xs px-1 lg:px-1.5 py-0.5 rounded shadow-sm text-center leading-tight font-bold flex items-center justify-center gap-1" title={`Sinh nhật ${emp.name}`}>
                       🎂 {shortNames.get(emp.name) || shortName(emp.name)}
                     </div>
                   ))}
 
                   {/* Holidays */}
                   {dailyHolidays.map(h => (
-                    <div key={h.id} className="bg-purple-500 text-white text-[10px] px-1 py-1 rounded shadow-sm text-center leading-tight break-words font-bold">
+                    <div key={h.id} className="bg-purple-500 text-white text-[10px] lg:text-xs px-1 lg:px-1.5 py-1 rounded shadow-sm text-center leading-tight break-words font-bold">
                       🎉 {h.name}
                     </div>
                   ))}
@@ -276,10 +276,10 @@ export const CompanyCalendar: React.FC<Props> = ({ leaveRequests, swapRequests =
                   {swaps.map(s => (
                     <div
                       key={`swap-${s.id}`}
-                      className={`bg-violet-500 text-white text-[10px] px-1 py-0.5 rounded shadow-sm text-center leading-tight break-words ${s.status === 'PENDING' ? 'opacity-40' : ''}`}
+                      className={`bg-violet-500 text-white text-[10px] lg:text-xs px-1 lg:px-1.5 py-0.5 rounded shadow-sm text-center leading-tight break-words ${s.status === 'PENDING' ? 'opacity-40' : ''}`}
                       title={`${s.name} - ${s.role === 'REST' ? 'Nghỉ bù (đổi Chủ Nhật)' : 'Làm bù Chủ Nhật'}${s.status === 'PENDING' ? ' (Chờ duyệt)' : ''}`}
                     >
-                      🔁 {s.shortName} · {s.role === 'REST' ? 'nghỉ bù' : 'làm CN'}
+                      🔁 <span className="lg:hidden">{s.shortName}</span><span className="hidden lg:inline">{s.name}</span> · {s.role === 'REST' ? 'nghỉ bù' : 'làm CN'}
                     </div>
                   ))}
 
@@ -295,10 +295,11 @@ export const CompanyCalendar: React.FC<Props> = ({ leaveRequests, swapRequests =
                     return (
                       <div
                         key={lIdx}
-                        className={`${bgClass} text-white text-[10px] px-1 py-1 rounded shadow-sm text-center leading-tight break-words ${isPending ? 'opacity-40' : ''}`}
+                        className={`${bgClass} text-white text-[10px] lg:text-xs px-1 lg:px-1.5 py-1 rounded shadow-sm text-center leading-tight break-words ${isPending ? 'opacity-40' : ''}`}
                         title={`${leave.name} - ${LEAVE_TYPE_LABEL[leave.type] || leave.type} (${leave.duration === 'MORNING' ? 'Sáng' : leave.duration === 'AFTERNOON' ? 'Chiều' : 'Cả ngày'})${statusLabel}`}
                       >
-                        {leave.shortName}
+                        <span className="lg:hidden">{leave.shortName}</span>
+                        <span className="hidden lg:inline">{leave.name}</span>
                       </div>
                     );
                   })}

@@ -7,6 +7,7 @@ import { Calendar, AlertTriangle, FileText, CheckCircle2, Clock, History, Dollar
 import { LEAVE_TYPE_LABEL } from '../utils/leaveTypes';
 import { formatOTFormula, formatDeclaredRanges, totalOTMinutes, OT_LOCATION_LABEL } from '../utils/otDisplay';
 import { restDayStatusText, restDayMinutesLabel, describeSwapShort } from '../utils/restDay';
+import { AttendanceDesktopTable } from './AttendanceDesktopTable';
 
 interface Props {
   viewingMonth: Date;
@@ -101,50 +102,8 @@ export const MonthlyHistory: React.FC<Props> = ({
   }, [otRequests, lateRequests, leaveRequests, advanceRequests, swapRequests, viewingMonth]);
 
 
-  return (
-    <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden min-h-[60vh] relative z-10 pb-10">
-
-      {/* Header */}
-      <div className="bg-white p-5 border-b border-gray-100 sticky top-0 z-20">
-        <div className="flex items-center justify-between mb-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-brand-50 rounded-xl text-brand-600 shadow-sm border border-brand-100">
-              <Calendar size={22} />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-gray-800 leading-none">Lịch Sử {format(viewingMonth, 'MM/yyyy')}</h2>
-            </div>
-          </div>
-
-          {/* Month Navigation */}
-          <div className="flex items-center gap-2">
-            <button onClick={onPrevMonth} className="p-2 hover:bg-gray-100 rounded-lg active:scale-95 transition-all"><svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg></button>
-            <button onClick={onNextMonth} className="p-2 hover:bg-gray-100 rounded-lg active:scale-95 transition-all"><svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg></button>
-          </div>
-        </div>
-
-        {/* Tabs */}
-        <div className="flex space-x-1 bg-gray-100 p-1 rounded-xl">
-          <button
-            onClick={() => setActiveTab('attendance')}
-            className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${activeTab === 'attendance' ? 'bg-white shadow-sm text-brand-600' : 'text-gray-500 hover:text-gray-700'}`}
-          >
-            Bảng Công
-          </button>
-          <button
-            onClick={() => setActiveTab('requests')}
-            className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${activeTab === 'requests' ? 'bg-white shadow-sm text-brand-600' : 'text-gray-500 hover:text-gray-700'}`}
-          >
-            Đơn Từ ({monthlyRequests.length})
-          </button>
-        </div>
-      </div>
-
-      {/* CONTENT: ATTENDANCE */}
-      {activeTab === 'attendance' && (
-        <div className="p-4 space-y-4 bg-white">
-          {/* Late Count Summary Banner */}
-          {(() => {
+  // Banner đếm số lần trễ — dùng chung cho thẻ (điện thoại) và bảng (máy tính)
+  const lateBanner = (() => {
             const lateCount = dailyStats.filter(s => s.isLate && !s.isExcused).length;
             if (lateCount === 0) return null;
 
@@ -181,7 +140,71 @@ export const MonthlyHistory: React.FC<Props> = ({
                 </div>
               </div>
             );
-          })()}
+          })();
+
+  return (
+    <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden min-h-[60vh] relative z-10 pb-10">
+
+      {/* Header */}
+      <div className="bg-white p-5 border-b border-gray-100 sticky top-0 z-20">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 bg-brand-50 rounded-xl text-brand-600 shadow-sm border border-brand-100">
+              <Calendar size={22} />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-gray-800 leading-none">Lịch Sử {format(viewingMonth, 'MM/yyyy')}</h2>
+            </div>
+          </div>
+
+          {/* Month Navigation */}
+          <div className="flex items-center gap-2">
+            <button onClick={onPrevMonth} className="p-2 hover:bg-gray-100 rounded-lg active:scale-95 transition-all"><svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" /></svg></button>
+            <button onClick={onNextMonth} className="p-2 hover:bg-gray-100 rounded-lg active:scale-95 transition-all"><svg className="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" /></svg></button>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <div className="flex space-x-1 bg-gray-100 p-1 rounded-xl lg:max-w-md">
+          <button
+            onClick={() => setActiveTab('attendance')}
+            className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${activeTab === 'attendance' ? 'bg-white shadow-sm text-brand-600' : 'text-gray-500 hover:text-gray-700'}`}
+          >
+            Bảng Công
+          </button>
+          <button
+            onClick={() => setActiveTab('requests')}
+            className={`flex-1 py-2 text-sm font-bold rounded-lg transition-all ${activeTab === 'requests' ? 'bg-white shadow-sm text-brand-600' : 'text-gray-500 hover:text-gray-700'}`}
+          >
+            Đơn Từ ({monthlyRequests.length})
+          </button>
+        </div>
+      </div>
+
+      {/* CONTENT: ATTENDANCE */}
+      {activeTab === 'attendance' && (
+        <>
+        {/* Máy tính: bảng công mỗi dòng một ngày, xếp từ đầu tháng */}
+        <div className="hidden lg:block p-4 space-y-4 bg-white">
+          {lateBanner}
+          <AttendanceDesktopTable
+            stats={[...dailyStats].reverse()}
+            renderActions={(stat) => (
+              <div className="flex justify-end gap-1.5">
+                {stat.isLate && !stat.lateRequest && (
+                  <button onClick={() => onExplainLate(stat.date, stat.lateMinutes)} className="text-xs bg-red-500 text-white px-2.5 py-1 rounded-lg hover:bg-red-600 font-bold">Giải trình</button>
+                )}
+                {onDeclareOT && stat.status !== 'future' && (
+                  <button onClick={() => onDeclareOT(stat.date)} className="text-xs bg-teal-50 text-teal-700 border border-teal-200 px-2.5 py-1 rounded-lg hover:bg-teal-100 font-bold inline-flex items-center gap-1" title="Khai tăng ca tại nhà cho ngày này">
+                    <Home size={12} /> Khai OT
+                  </button>
+                )}
+              </div>
+            )}
+          />
+        </div>
+        <div className="p-4 space-y-4 bg-white lg:hidden">
+          {lateBanner}
 
           {dailyStats.map((stat) => {
             // ... (Keep existing rendering logic for attendance cards)
@@ -383,13 +406,14 @@ export const MonthlyHistory: React.FC<Props> = ({
             );
           })}
         </div>
+        </>
       )}
 
       {/* CONTENT: REQUESTS */}
       {activeTab === 'requests' && (
-        <div className="p-4 space-y-4 bg-white animate-fade-in">
+        <div className="p-4 space-y-4 lg:space-y-0 lg:grid lg:grid-cols-2 2xl:grid-cols-3 lg:gap-4 lg:items-start bg-white animate-fade-in">
           {monthlyRequests.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-gray-400">
+            <div className="flex flex-col items-center justify-center py-12 text-gray-400 lg:col-span-full">
               <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-3">
                 <History size={32} />
               </div>

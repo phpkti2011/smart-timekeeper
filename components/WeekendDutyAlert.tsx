@@ -51,7 +51,7 @@ export const WeekendDutyAlert: React.FC<Props> = ({ currentUser, weekendSchedule
   };
 
   return (
-    <div className="fixed bottom-24 right-4 left-4 sm:left-auto z-50 animate-bounce-in" style={{ maxWidth: '380px' }}>
+    <div className="fixed bottom-24 lg:bottom-6 right-4 left-4 sm:left-auto z-50 animate-bounce-in" style={{ maxWidth: '380px' }}>
       <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-white p-4 rounded-xl shadow-2xl border border-amber-300/40 relative overflow-hidden">
         <div className="absolute -top-10 -right-10 w-32 h-32 bg-white/10 rounded-full blur-2xl"></div>
 

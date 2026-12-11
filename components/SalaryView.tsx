@@ -47,7 +47,7 @@ export const SalaryView: React.FC<Props> = ({ report, user, selectedMonth, onMon
   const isPastMonth = selectedMonth < startOfMonth(new Date());
 
   return (
-    <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden min-h-[60vh] relative z-10 pb-20 flex flex-col h-full">
+    <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden min-h-[60vh] relative z-10 pb-20 lg:pb-6 flex flex-col h-full">
 
       {/* Header */}
       <div className="bg-gradient-to-r from-teal-600 to-emerald-600 p-4 sm:p-6 text-white sticky top-0 z-20 shadow-md">
@@ -212,7 +212,8 @@ export const SalaryView: React.FC<Props> = ({ report, user, selectedMonth, onMon
           </details>
         </div>
 
-        {/* Detailed Breakdown */}
+        {/* Detailed Breakdown — máy tính: thu nhập & khấu trừ đặt cạnh nhau */}
+        <div className="space-y-6 lg:space-y-0 lg:grid lg:grid-cols-2 lg:gap-6 lg:items-start">
         <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
           <div className="px-5 py-3 border-b border-gray-100 bg-gray-50 flex items-center gap-2">
             <TrendingUp size={16} className="text-green-600" />
@@ -365,6 +366,8 @@ export const SalaryView: React.FC<Props> = ({ report, user, selectedMonth, onMon
               </span>
             </div>
           </div>
+        </div>
+
         </div>
 
         <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 flex items-start gap-3">

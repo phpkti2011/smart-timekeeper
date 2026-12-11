@@ -177,8 +177,96 @@ export const RequestApproval: React.FC<Props> = ({
     return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount);
   };
 
+  // Đưa đơn đã xử lý về lại "chờ duyệt" — dùng chung cho thẻ và bảng
+  const revertToPending = (req: CombinedRequest) => {
+    if (req.type === 'OT') onUpdateOtStatus(req.id, 'PENDING');
+    else if (req.type === 'LATE') onUpdateLateStatus(req.id, 'PENDING');
+    else if (req.type === 'ADVANCE' && onUpdateAdvanceStatus) onUpdateAdvanceStatus(req.id, 'PENDING');
+    else if (req.type === 'LEAVE' && onUpdateLeaveStatus) onUpdateLeaveStatus(req.id, 'PENDING');
+    else if (req.type === 'SWAP' && onUpdateSwapStatus) onUpdateSwapStatus(req.id, 'PENDING');
+    else if (req.type === 'PROFILE' && onUpdateProfileStatus) onUpdateProfileStatus(req.id, 'PENDING');
+  };
+
+  // Nhãn loại đơn — dùng chung cho thẻ và bảng
+  const renderTypeBadge = (req: CombinedRequest) => (
+    req.type === 'OT' ? (
+                    <span className={`text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wide ${req.shift === 'MORNING' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>
+                      OT {req.shift === 'MORNING' ? 'Sáng' : 'Chiều'}
+                    </span>
+                  ) : req.type === 'LATE' ? (
+                    <span className="text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wide bg-red-50 text-red-600 flex items-center gap-1">
+                      <AlertTriangle size={10} /> Trễ ({req.minutesLate}p)
+                    </span>
+                  ) : req.type === 'LEAVE' ? (
+                    <span className={`text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wide flex items-center gap-1 ${getLeaveBadgeClass(req.leaveType)}`}>
+                      <Calendar size={10} /> {LEAVE_TYPE_LABEL[req.leaveType]}
+                    </span>
+                  ) : req.type === 'SWAP' ? (
+                    <span className="text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wide bg-violet-50 text-violet-600 border border-violet-200 flex items-center gap-1">
+                      <Repeat size={10} /> Đổi ngày nghỉ
+                    </span>
+                  ) : req.type === 'PROFILE' ? (
+                    <span className="text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wide bg-pink-50 text-pink-600 border border-pink-200 flex items-center gap-1">
+                      <UserCog size={10} /> Đổi thông tin
+                    </span>
+                  ) : (
+                    <span className="text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wide bg-teal-50 text-teal-600 flex items-center gap-1">
+                      <DollarSign size={10} /> Ứng lương
+                    </span>
+                  )
+  );
+
+  // Tóm tắt nội dung đơn trên MỘT ô bảng (máy tính). Thẻ điện thoại giữ khối chi tiết riêng.
+  const renderSummary = (req: CombinedRequest) => {
+    if (req.type === 'ADVANCE') return <span className="font-bold text-teal-600">{formatCurrency(req.amount)}</span>;
+    if (req.type === 'LATE') return <span>Trễ <b>{req.minutesLate}</b> phút</span>;
+    if (req.type === 'LEAVE') return (
+      <span>
+        <b>{format(new Date(req.startDate), 'dd/MM')}</b> → <b>{format(new Date(req.endDate), 'dd/MM/yyyy')}</b>
+        {' · '}{req.duration === 'FULL' ? 'Cả ngày' : req.duration === 'MORNING' ? 'Buổi sáng' : 'Buổi chiều'}
+      </span>
+    );
+    if (req.type === 'SWAP') return (
+      <div>
+        <div>Nghỉ <b>T7 {format(req.restDate, 'dd/MM')}</b> → làm <b className="text-violet-700">CN {format(req.workDate, 'dd/MM')}</b></div>
+        {req.status === 'APPROVED' && isSwapVoidedByHoliday(req, holidays) && (
+          <div className="text-amber-700 font-semibold flex items-center gap-1"><AlertTriangle size={11} /> Vô hiệu — trùng ngày lễ thêm sau khi duyệt</div>
+        )}
+      </div>
+    );
+    if (req.type === 'OT') {
+      if (!req.otStart || !req.otEnd) return <span>Ca {req.shift === 'MORNING' ? 'sáng' : 'chiều'}</span>;
+      const split = splitOTRange(req.otStart, req.otEnd);
+      return (
+        <div>
+          <div><b className="font-mono text-indigo-700">{req.otStart}–{req.otEnd}</b> · {OT_LOCATION_LABEL[req.otLocation || 'OFFICE']} · {split.dayMinutes + split.nightMinutes} phút</div>
+          {split.nightMinutes > 0 && <div className="text-indigo-700 flex items-center gap-1"><Moon size={11} /> {split.nightMinutes} phút khung đêm (×2)</div>}
+          {req.otEnd <= req.otStart && <div className="text-amber-700 flex items-center gap-1"><AlertTriangle size={11} /> Vắt qua nửa đêm</div>}
+        </div>
+      );
+    }
+    // PROFILE
+    const newPhone = req.changes.phone?.new;
+    const dupPhone = newPhone ? employees.find(e => e.id !== req.userId && !!e.phone && e.phone === newPhone) : undefined;
+    return (
+      <div className="space-y-0.5">
+        {describeProfileChanges(req.changes).map(l => <div key={l}>• {l}</div>)}
+        {req.changes.avatar?.new && (
+          <div className="flex items-center gap-1.5">
+            <img src={req.changes.avatar.old || `https://ui-avatars.com/api/?name=${encodeURIComponent(req.userName)}`} className="w-7 h-7 rounded-full object-cover border" alt="" />
+            <span className="text-gray-400">→</span>
+            <img src={req.changes.avatar.new} className="w-7 h-7 rounded-full object-cover border-2 border-pink-300" alt="" />
+          </div>
+        )}
+        {req.changes.dateOfBirth && req.status === 'PENDING' && <div className="text-amber-700 font-semibold">Đổi ngày sinh ảnh hưởng thưởng sinh nhật</div>}
+        {dupPhone && <div className="text-red-700 font-semibold">Số {newPhone} đang thuộc về {dupPhone.name} — duyệt sẽ bị từ chối</div>}
+      </div>
+    );
+  };
+
+
   return (
-    <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden min-h-[60vh] relative z-10 pb-20 flex flex-col">
+    <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden min-h-[60vh] relative z-10 pb-20 lg:pb-6 flex flex-col">
 
       {/* Header */}
       <div className="bg-white p-5 border-b border-gray-100 sticky top-0 z-20">
@@ -203,7 +291,7 @@ export const RequestApproval: React.FC<Props> = ({
         )}
 
         {/* 2. Main Tabs (Pending vs History) */}
-        <div className="flex bg-gray-100 p-1 rounded-xl mb-4">
+        <div className="flex bg-gray-100 p-1 rounded-xl mb-4 lg:max-w-md">
           <button
             onClick={() => { setFilter('PENDING'); setSelectedIds(new Set()); }}
             className={`flex-1 py-2 text-xs font-bold rounded-lg transition-all flex items-center justify-center gap-2 ${filter === 'PENDING' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
@@ -283,7 +371,125 @@ export const RequestApproval: React.FC<Props> = ({
       </div>
 
       {/* Content List */}
-      <div className="p-4 space-y-3 bg-gray-50/50 flex-1 overflow-y-auto no-scrollbar pb-24">
+      {/* Máy tính: bảng đơn, duyệt / từ chối ngay trên dòng */}
+      <div className="hidden lg:block p-4 bg-gray-50/50 flex-1">
+        <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+          <table className="w-full text-sm border-collapse">
+            <thead className="bg-gray-50 border-b border-gray-200">
+              <tr className="text-[11px] font-bold uppercase tracking-wide text-gray-500">
+                {filter === 'PENDING' && (
+                  <th className="px-3 py-2.5 w-10">
+                    <button onClick={toggleSelectAll} title="Chọn tất cả">
+                      {selectedIds.size > 0 && selectedIds.size === displayedRequests.length
+                        ? <CheckSquare size={16} className="text-indigo-600" />
+                        : <Square size={16} className="text-gray-400" />}
+                    </button>
+                  </th>
+                )}
+                <th className="px-3 py-2.5 text-left">Nhân viên</th>
+                <th className="px-3 py-2.5 text-left">Loại</th>
+                <th className="px-3 py-2.5 text-left">Ngày</th>
+                <th className="px-3 py-2.5 text-left">Nội dung</th>
+                <th className="px-3 py-2.5 text-left">Lý do</th>
+                <th className="px-3 py-2.5 text-left">Gửi lúc</th>
+                <th className="px-3 py-2.5 text-right">{filter === 'PENDING' ? 'Thao tác' : 'Kết quả'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {displayedRequests.length === 0 && (
+                <tr><td colSpan={8} className="text-center text-gray-400 py-12">Không có dữ liệu</td></tr>
+              )}
+              {displayedRequests.map(req => {
+                const selected = selectedIds.has(req.id);
+                const showReason = req.type !== 'SWAP' && !(req.type === 'PROFILE' && req.reason === PROFILE_DEFAULT_REASON);
+                return (
+                  <tr
+                    key={req.id}
+                    onClick={() => { if (filter === 'PENDING') toggleSelection(req.id); }}
+                    className={`border-b border-gray-100 align-top ${filter === 'PENDING' ? 'cursor-pointer' : ''} ${selected ? 'bg-indigo-50/60' : 'hover:bg-gray-50'}`}
+                  >
+                    {filter === 'PENDING' && (
+                      <td className="px-3 py-3">
+                        {selected ? <CheckSquare size={16} className="text-indigo-600" /> : <Square size={16} className="text-gray-300" />}
+                      </td>
+                    )}
+                    <td className="px-3 py-3">
+                      <div className="flex items-center gap-2.5 min-w-[170px]">
+                        <img
+                          src={req.userAvatar || `https://ui-avatars.com/api/?name=${encodeURIComponent(req.userName)}`}
+                          alt={req.userName}
+                          className="w-8 h-8 rounded-full border border-gray-100 object-cover"
+                        />
+                        <div className="min-w-0">
+                          <div className="font-bold text-gray-900 truncate">{req.userName}</div>
+                          <div className="text-[11px] text-gray-400 truncate">{req.userRole}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-3 py-3 whitespace-nowrap"><div className="inline-flex">{renderTypeBadge(req)}</div></td>
+                    <td className="px-3 py-3 whitespace-nowrap tabular-nums text-gray-700">{format(req.date, 'dd/MM/yyyy')}</td>
+                    <td className="px-3 py-3 text-xs text-gray-700 min-w-[200px]">{renderSummary(req)}</td>
+                    <td className="px-3 py-3 text-xs text-gray-600 italic max-w-[260px]">{showReason ? req.reason : ''}</td>
+                    <td className="px-3 py-3 text-[11px] text-gray-400 font-mono whitespace-nowrap">
+                      {req.createdAt ? format(req.createdAt, 'dd/MM HH:mm') : ''}
+                      {req.processedAt && req.status !== 'PENDING' && (
+                        <div className="text-indigo-400">Duyệt {format(req.processedAt, 'dd/MM HH:mm')}</div>
+                      )}
+                    </td>
+                    <td className="px-3 py-3" onClick={e => e.stopPropagation()}>
+                      {req.status === 'PENDING' ? (
+                        <div className="flex justify-end gap-1.5">
+                          <button
+                            onClick={() => handleUpdateStatus(req, 'APPROVED')}
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold bg-green-600 text-white hover:bg-green-700 inline-flex items-center gap-1"
+                          >
+                            <Check size={14} /> Duyệt
+                          </button>
+                          <button
+                            onClick={() => handleRejectClick(req)}
+                            className="px-3 py-1.5 rounded-lg text-xs font-bold border border-red-200 text-red-600 hover:bg-red-50 inline-flex items-center gap-1"
+                          >
+                            <XCircle size={14} /> Từ chối
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col items-end gap-1.5">
+                          {req.status === 'APPROVED' ? (
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-green-600 bg-green-50 px-2 py-0.5 rounded-full"><CheckCircle2 size={12} /> Đã duyệt</span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 text-xs font-bold text-red-600 bg-red-50 px-2 py-0.5 rounded-full" title={(req as any).rejectionReason || undefined}><XIcon size={12} /> Từ chối</span>
+                          )}
+                          {(req as any).rejectionReason && <span className="text-[10px] text-red-400 italic text-right max-w-[160px]">"{(req as any).rejectionReason}"</span>}
+                          <div className="flex gap-1">
+                            {onDeleteRequest && (
+                              <button
+                                onClick={() => onDeleteRequest(req.id, req.type)}
+                                className="text-[11px] font-bold text-red-600 bg-red-50 hover:bg-red-100 border border-red-200 px-2 py-1 rounded-lg inline-flex items-center gap-1"
+                                title="Xoá hẳn đơn khỏi cơ sở dữ liệu — dùng cho đơn nhập trùng"
+                              >
+                                <Trash2 size={12} /> Xoá
+                              </button>
+                            )}
+                            <button
+                              onClick={() => revertToPending(req)}
+                              className="text-[11px] font-bold text-gray-600 bg-gray-100 hover:bg-gray-200 border border-gray-200 px-2 py-1 rounded-lg inline-flex items-center gap-1"
+                              title={req.type === 'PROFILE' && req.status === 'APPROVED' ? 'Trả hồ sơ về giá trị cũ rồi mở lại đơn' : 'Đưa đơn về chờ duyệt'}
+                            >
+                              <RotateCcw size={12} /> {req.type === 'PROFILE' && req.status === 'APPROVED' ? 'Hoàn tác' : 'Hoàn duyệt'}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div className="p-4 space-y-3 bg-gray-50/50 flex-1 overflow-y-auto no-scrollbar pb-24 lg:hidden">
         {displayedRequests.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-12 text-gray-400">
             <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-3">
@@ -337,31 +543,7 @@ export const RequestApproval: React.FC<Props> = ({
 
               <div className="flex justify-between items-start mb-3 relative z-10">
                 <div className="flex items-center gap-2 flex-wrap">
-                  {req.type === 'OT' ? (
-                    <span className={`text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wide ${req.shift === 'MORNING' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'}`}>
-                      OT {req.shift === 'MORNING' ? 'Sáng' : 'Chiều'}
-                    </span>
-                  ) : req.type === 'LATE' ? (
-                    <span className="text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wide bg-red-50 text-red-600 flex items-center gap-1">
-                      <AlertTriangle size={10} /> Trễ ({req.minutesLate}p)
-                    </span>
-                  ) : req.type === 'LEAVE' ? (
-                    <span className={`text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wide flex items-center gap-1 ${getLeaveBadgeClass(req.leaveType)}`}>
-                      <Calendar size={10} /> {LEAVE_TYPE_LABEL[req.leaveType]}
-                    </span>
-                  ) : req.type === 'SWAP' ? (
-                    <span className="text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wide bg-violet-50 text-violet-600 border border-violet-200 flex items-center gap-1">
-                      <Repeat size={10} /> Đổi ngày nghỉ
-                    </span>
-                  ) : req.type === 'PROFILE' ? (
-                    <span className="text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wide bg-pink-50 text-pink-600 border border-pink-200 flex items-center gap-1">
-                      <UserCog size={10} /> Đổi thông tin
-                    </span>
-                  ) : (
-                    <span className="text-[10px] font-bold px-2 py-1 rounded-md uppercase tracking-wide bg-teal-50 text-teal-600 flex items-center gap-1">
-                      <DollarSign size={10} /> Ứng lương
-                    </span>
-                  )}
+                  {renderTypeBadge(req)}
 
                   <span className="text-xs text-gray-400 font-medium flex items-center gap-1">
                     <Clock size={10} />
@@ -553,15 +735,7 @@ export const RequestApproval: React.FC<Props> = ({
                   <button
                     type="button"
                     onMouseDown={(e) => e.stopPropagation()}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (req.type === 'OT') onUpdateOtStatus(req.id, 'PENDING');
-                      else if (req.type === 'LATE') onUpdateLateStatus(req.id, 'PENDING');
-                      else if (req.type === 'ADVANCE' && onUpdateAdvanceStatus) onUpdateAdvanceStatus(req.id, 'PENDING');
-                      else if (req.type === 'LEAVE' && onUpdateLeaveStatus) onUpdateLeaveStatus(req.id, 'PENDING');
-                      else if (req.type === 'SWAP' && onUpdateSwapStatus) onUpdateSwapStatus(req.id, 'PENDING');
-                      else if (req.type === 'PROFILE' && onUpdateProfileStatus) onUpdateProfileStatus(req.id, 'PENDING');
-                    }}
+                    onClick={(e) => { e.stopPropagation(); revertToPending(req); }}
                     className="text-xs font-bold text-gray-500 hover:text-gray-800 bg-gray-100 hover:bg-gray-200 px-3 py-2 rounded-lg transition-colors flex items-center gap-1.5 active:scale-95 cursor-pointer shadow-sm border border-gray-200"
                     title={req.type === 'PROFILE' && req.status === 'APPROVED' ? 'Trả hồ sơ về giá trị cũ rồi mở lại đơn' : undefined}
                   >
@@ -576,7 +750,7 @@ export const RequestApproval: React.FC<Props> = ({
 
       {/* Floating Action Bar for Batch Operation */}
       {selectedIds.size > 0 && (
-        <div className="absolute bottom-5 left-4 right-4 bg-gray-900/90 backdrop-blur-md text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between z-50 animate-bounce-in">
+        <div className="absolute bottom-5 left-4 right-4 lg:left-auto lg:right-6 lg:w-[520px] bg-gray-900/90 backdrop-blur-md text-white p-4 rounded-2xl shadow-2xl flex items-center justify-between z-50 animate-bounce-in">
           <div className="flex items-center gap-3">
             <div className="bg-indigo-500 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm">
               {selectedIds.size}

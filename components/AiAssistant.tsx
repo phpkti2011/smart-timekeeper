@@ -319,7 +319,7 @@ export const AiAssistant: React.FC<Props> = ({
     };
 
     return (
-        <div className="fixed bottom-24 right-6 z-50 flex flex-col items-end pointer-events-none">
+        <div className="fixed bottom-24 lg:bottom-6 right-6 z-50 flex flex-col items-end pointer-events-none">
             {/* Search/Toggle Button */}
             <div className="pointer-events-auto">
                 {!isOpen && (

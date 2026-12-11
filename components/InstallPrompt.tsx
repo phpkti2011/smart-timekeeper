@@ -61,7 +61,7 @@ export const InstallPrompt: React.FC = () => {
   if (isInstalled || !showBanner) return null;
 
   return (
-    <div className="fixed bottom-20 left-0 right-0 z-50 flex justify-center px-4 animate-slide-up">
+    <div className="fixed bottom-20 lg:bottom-6 left-0 right-0 lg:left-60 xl:left-64 z-50 flex justify-center px-4 animate-slide-up">
       <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 p-4 max-w-md w-full">
         <div className="flex items-start justify-between mb-3">
           <div className="flex items-center gap-3">

@@ -27,7 +27,8 @@ import {
   Bell, // Added
   Info, // Added
   Repeat,
-  ChevronRight
+  ChevronRight,
+  LayoutDashboard
 } from 'lucide-react';
 import { DigitalClock } from './components/DigitalClock';
 import { TimeButton } from './components/TimeButton';
@@ -35,6 +36,7 @@ import { AttendanceHistory } from './components/AttendanceHistory';
 import { MonthlyHistory } from './components/MonthlyHistory';
 import { AiAssistant } from './components/AiAssistant'; // Added
 import { AdminPanel } from './components/AdminPanel';
+import { AdminDashboard } from './components/AdminDashboard';
 import { RequestApproval } from './components/RequestApproval';
 import { AdminPayrollManagement } from './components/AdminPayrollManagement';
 import { OTRequestModal, OTModalMode, OTSubmitPayload } from './components/OTRequestModal';
@@ -140,6 +142,13 @@ const App: React.FC = () => {
   const [loadingLocation, setLoadingLocation] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  // Admin mở trên máy tính (≥ 1024px) thì vào thẳng Tổng quan; điện thoại giữ Chấm công
+  useEffect(() => {
+    if (currentUser?.role === 'Admin' && window.innerWidth >= 1024) {
+      setActiveTab(prev => (prev === 'today' ? 'overview' : prev));
+    }
+  }, [currentUser?.id, currentUser?.role]);
+
   // Admin / Manual Mode State
   const [isAdminOpen, setIsAdminOpen] = useState(false);
   const [isManualMode, setIsManualMode] = useState(false);
@@ -150,7 +159,7 @@ const App: React.FC = () => {
   const [viewingEmployee, setViewingEmployee] = useState<UserProfile | null>(null);
 
   // UI State
-  const [activeTab, setActiveTab] = useState<'today' | 'history' | 'requests' | 'hr' | 'salary' | 'calendar'>('today');
+  const [activeTab, setActiveTab] = useState<'today' | 'history' | 'requests' | 'hr' | 'salary' | 'calendar' | 'payroll' | 'overview'>('today');
   const [aiReport, setAiReport] = useState<string | null>(null);
   const [isGeneratingReport, setIsGeneratingReport] = useState(false);
 
@@ -3216,11 +3225,81 @@ const App: React.FC = () => {
     swapRequests.filter(r => r.status === 'PENDING').length +
     profileRequests.filter(r => r.status === 'PENDING').length;
 
-  return (
-    <div className="min-h-screen bg-gray-50 font-sans text-gray-900 flex flex-col items-center">
+  // Danh sách tab dùng chung: thanh dưới (điện thoại) và thanh bên trái (máy tính, từ lg)
+  type TabKey = typeof activeTab;
+  // desktopOnly: chỉ có trên thanh bên máy tính (thanh dưới điện thoại không đủ chỗ)
+  const navItems: { key: TabKey; label: string; icon: React.ElementType; badge?: number; desktopOnly?: boolean }[] = [
+    ...(isAdmin ? [{ key: 'overview' as TabKey, label: 'Tổng quan', icon: LayoutDashboard, desktopOnly: true }] : []),
+    { key: 'today', label: 'Chấm công', icon: Home },
+    { key: 'history', label: 'Lịch sử', icon: CalendarDays },
+    { key: 'calendar', label: 'Lịch', icon: Calendar },
+    ...(isAdmin
+      ? [
+        { key: 'requests' as TabKey, label: 'Duyệt đơn', icon: FileCheck, badge: pendingCount },
+        { key: 'hr' as TabKey, label: 'Nhân sự', icon: Users },
+        { key: 'payroll' as TabKey, label: 'Tác vụ', icon: Briefcase },
+      ]
+      : []),
+    { key: 'salary', label: 'Lương', icon: DollarSign },
+  ];
+  const handleNavClick = (key: TabKey) => {
+    setActiveTab(key);
+    if (key === 'requests') void fetchAllData();
+  };
 
-      {/* Mobile Container Limit */}
-      <div className="w-full max-w-md bg-white h-screen shadow-2xl flex flex-col relative overflow-hidden">
+  return (
+    <div className="min-h-screen bg-gray-50 font-sans text-gray-900 flex justify-center lg:justify-start">
+
+      {/* Thanh điều hướng bên trái — chỉ hiện trên máy tính (lg ≥ 1024px) */}
+      <aside className="hidden lg:flex w-60 xl:w-64 shrink-0 h-screen sticky top-0 flex-col bg-white border-r border-gray-200 z-30">
+        <div className="px-5 py-6 border-b border-gray-100 flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white flex items-center justify-center shadow-md">
+            <CalendarDays size={22} />
+          </div>
+          <div className="min-w-0">
+            <p className="font-extrabold text-gray-900 leading-tight">Chấm công P&amp;D</p>
+            <p className="text-xs text-gray-400">Chấm công &amp; tính lương</p>
+          </div>
+        </div>
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
+          {navItems.map(item => {
+            const Icon = item.icon;
+            const active = activeTab === item.key;
+            return (
+              <button
+                key={item.key}
+                onClick={() => handleNavClick(item.key)}
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-semibold transition-colors ${active ? 'bg-brand-50 text-brand-700' : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'}`}
+              >
+                <Icon size={20} strokeWidth={active ? 2.5 : 2} className={active ? 'text-brand-600' : 'text-gray-400'} />
+                <span className="flex-1 text-left">{item.label}</span>
+                {!!item.badge && item.badge > 0 && (
+                  <span className="min-w-[22px] h-[22px] px-1.5 bg-red-500 text-white text-xs flex items-center justify-center rounded-full font-bold">
+                    {item.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="px-3 py-4 border-t border-gray-100">
+          <button
+            type="button"
+            onClick={() => setIsProfileOpen(true)}
+            className="w-full flex items-center gap-3 px-2 py-2 rounded-xl hover:bg-gray-50 text-left"
+            title="Xem thông tin cá nhân"
+          >
+            <img src={currentUser.avatar} alt="User" className="w-9 h-9 rounded-full object-cover bg-gray-100 border border-gray-200" />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold text-gray-800 truncate">{currentUser.name}</p>
+              <p className="text-xs text-gray-400">{currentUser.role} · Xem hồ sơ</p>
+            </div>
+          </button>
+        </div>
+      </aside>
+
+      {/* Khung chính: điện thoại giới hạn 448px; máy tính chiếm hết phần còn lại */}
+      <div className="w-full max-w-md md:max-w-none lg:flex-1 lg:min-w-0 bg-white lg:bg-gray-50 h-screen shadow-2xl lg:shadow-none flex flex-col relative overflow-hidden">
 
         {/* DEBUG BANNER - TEMP */}
         {/*
@@ -3230,10 +3309,10 @@ const App: React.FC = () => {
         */}
 
         {/* Header Background Pattern */}
-        <div className="absolute top-0 left-0 w-full h-48 bg-gradient-to-br from-brand-600 to-brand-700 rounded-b-[40px] z-0"></div>
+        <div className="absolute top-0 left-0 w-full h-48 bg-gradient-to-br from-brand-600 to-brand-700 rounded-b-[40px] z-0 lg:hidden"></div>
 
         {/* Top Bar (User & Admin) */}
-        <div className="z-20 px-6 pt-8 pb-4 flex items-center justify-between text-white">
+        <div className="z-20 px-6 pt-8 pb-4 flex lg:hidden items-center justify-between text-white w-full">
           {/* Bấm ảnh/tên → màn Thông tin cá nhân (không tốn chỗ trên thanh điều hướng) */}
           <button
             type="button"
@@ -3293,11 +3372,75 @@ const App: React.FC = () => {
           </div>
         </div>
 
+        {/* Thanh tiêu đề gọn — chỉ máy tính (điện thoại dùng dải xanh phía trên) */}
+        <div className="hidden lg:flex z-20 shrink-0 items-center justify-between gap-4 px-8 py-3.5 bg-white border-b border-gray-200">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold text-gray-900 leading-tight">
+              {navItems.find(n => n.key === activeTab)?.label}
+            </h1>
+            <p className="text-xs text-gray-400">Xin chào, {currentUser.name}</p>
+          </div>
+          <div className="flex items-center gap-2">
+            {isManualMode && (
+              <span className="text-xs font-bold text-orange-700 bg-orange-100 border border-orange-200 px-2.5 py-1 rounded-full">Đang ở chế độ GPS tay</span>
+            )}
+            {!isManualMode && (
+              <button
+                onClick={fetchRealLocationData}
+                className="p-2 rounded-full bg-gray-100 text-gray-600 hover:bg-gray-200 transition-colors"
+                title="Lấy lại vị trí GPS / IP"
+              >
+                <RefreshCw size={18} className={loadingLocation ? 'animate-spin' : ''} />
+              </button>
+            )}
+            {isAdmin && (
+              <button
+                onClick={() => setIsAdminOpen(true)}
+                className={`p-2 rounded-full transition-colors ${isManualMode ? 'bg-orange-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`}
+                title="Cấu hình Admin"
+              >
+                <Settings size={18} />
+              </button>
+            )}
+            <PushNotificationToggle userId={currentUser.id} variant="light" />
+            <button
+              onClick={handleLogout}
+              className="ml-2 flex items-center gap-1.5 px-3 py-2 rounded-xl text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors"
+              title="Đăng xuất"
+            >
+              <LogOut size={16} /> Đăng xuất
+            </button>
+          </div>
+        </div>
+
         {/* Main Content Area */}
-        <div className="z-10 flex flex-col flex-1 px-6 overflow-y-auto no-scrollbar pb-24" ref={containerRef}>
+        <div className="z-10 flex flex-col flex-1 px-6 lg:px-8 lg:pt-6 overflow-y-auto no-scrollbar pb-24 lg:pb-10" ref={containerRef}>
+          <div className="w-full lg:max-w-[1600px] lg:mx-auto">
+
+          {activeTab === 'overview' && isAdmin && (
+            <AdminDashboard
+              employees={sortedEmployees}
+              logs={logs}
+              otRequests={otRequests}
+              lateRequests={lateRequests}
+              leaveRequests={leaveRequests}
+              swapRequests={swapRequests}
+              advanceRequests={advanceRequests}
+              profileRequests={profileRequests}
+              overrides={overrides}
+              holidays={holidays}
+              bonuses={bonuses}
+              salaryChanges={salaryChanges}
+              onGoToPayroll={() => handleNavClick('payroll')}
+              onGoToRequests={() => handleNavClick('requests')}
+              onViewEmployee={(emp) => { handleViewEmployee(emp); setActiveTab('hr'); }}
+            />
+          )}
 
           {activeTab === 'today' && (
-            <div className="animate-fade-in">
+            <div className="animate-fade-in lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:gap-8 lg:items-start">
+              {/* Cột trái (máy tính): đồng hồ + nút chấm công */}
+              <div className="min-w-0">
               {/* Clock & Status Card */}
               <div className="bg-white rounded-3xl shadow-xl p-6 mb-8 border border-gray-100/50 relative overflow-hidden group">
                 <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-blue-400 via-purple-500 to-pink-500"></div>
@@ -3444,8 +3587,12 @@ const App: React.FC = () => {
                 Tăng ca tại nhà
               </button>
 
-              {/* Today History */}
-              <AttendanceHistory logs={myLogs} />
+              </div>
+
+              {/* Today History — cột phải trên máy tính */}
+              <div className="min-w-0 lg:bg-white lg:rounded-3xl lg:shadow-xl lg:border lg:border-gray-100/50 lg:p-6">
+                <AttendanceHistory logs={myLogs} />
+              </div>
             </div>
           )}
 
@@ -3598,6 +3745,7 @@ const App: React.FC = () => {
               />
             </div>
           )}
+          </div>
         </div>
 
         {/* Floating Action Button for AI (Only on Today Tab) */}
@@ -3606,72 +3754,29 @@ const App: React.FC = () => {
         {/* PWA Install Prompt */}
         <InstallPrompt />
 
-        {/* Bottom Navigation */}
-        <div className="absolute bottom-0 left-0 w-full bg-white border-t border-gray-200 px-1 py-2 flex justify-between items-center z-30 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] overflow-x-auto no-scrollbar">
-          <button
-            onClick={() => setActiveTab('today')}
-            className={`flex-1 min-w-[60px] flex flex-col items-center gap-0.5 transition-colors ${activeTab === 'today' ? 'text-brand-600' : 'text-gray-400 hover:text-gray-600'}`}
-          >
-            <Home size={20} strokeWidth={activeTab === 'today' ? 2.5 : 2} />
-            <span className="text-[9px] font-bold whitespace-nowrap">Chấm công</span>
-          </button>
-          <button
-            onClick={() => setActiveTab('history')}
-            className={`flex-1 min-w-[60px] flex flex-col items-center gap-0.5 transition-colors ${activeTab === 'history' ? 'text-brand-600' : 'text-gray-400 hover:text-gray-600'}`}
-          >
-            <CalendarDays size={20} strokeWidth={activeTab === 'history' ? 2.5 : 2} />
-            <span className="text-[9px] font-bold whitespace-nowrap">Lịch sử</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('calendar')}
-            className={`flex-1 min-w-[60px] flex flex-col items-center gap-0.5 transition-colors ${activeTab === 'calendar' ? 'text-brand-600' : 'text-gray-400 hover:text-gray-600'}`}
-          >
-            <Calendar size={20} strokeWidth={activeTab === 'calendar' ? 2.5 : 2} />
-            <span className="text-[9px] font-bold whitespace-nowrap">Lịch</span>
-          </button>
-
-          {/* Admin Only Buttons */}
-          {isAdmin && (
-            <>
+        {/* Bottom Navigation — chỉ trên điện thoại/máy tính bảng; máy tính dùng thanh bên trái */}
+        <div className="lg:hidden absolute bottom-0 left-0 w-full bg-white border-t border-gray-200 px-1 py-2 flex justify-between items-center z-30 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.05)] overflow-x-auto no-scrollbar">
+          {navItems.filter(item => !item.desktopOnly).map(item => {
+            const Icon = item.icon;
+            const active = activeTab === item.key;
+            return (
               <button
-                onClick={() => { setActiveTab('requests'); void fetchAllData(); }}
-                className={`flex-1 min-w-[60px] flex flex-col items-center gap-0.5 transition-colors relative ${activeTab === 'requests' ? 'text-brand-600' : 'text-gray-400 hover:text-gray-600'}`}
+                key={item.key}
+                onClick={() => handleNavClick(item.key)}
+                className={`flex-1 min-w-[60px] flex flex-col items-center gap-0.5 transition-colors relative ${active ? 'text-brand-600' : 'text-gray-400 hover:text-gray-600'}`}
               >
                 <div className="relative">
-                  <FileCheck size={20} strokeWidth={activeTab === 'requests' ? 2.5 : 2} />
-                  {pendingCount > 0 && (
+                  <Icon size={20} strokeWidth={active ? 2.5 : 2} />
+                  {!!item.badge && item.badge > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 bg-red-500 text-white text-[9px] flex items-center justify-center rounded-full font-bold shadow-sm animate-bounce">
-                      {pendingCount}
+                      {item.badge}
                     </span>
                   )}
                 </div>
-                <span className="text-[9px] font-bold whitespace-nowrap">Duyệt đơn</span>
+                <span className="text-[9px] font-bold whitespace-nowrap">{item.label}</span>
               </button>
-              <button
-                onClick={() => setActiveTab('hr')}
-                className={`flex-1 min-w-[60px] flex flex-col items-center gap-0.5 transition-colors ${activeTab === 'hr' ? 'text-brand-600' : 'text-gray-400 hover:text-gray-600'}`}
-              >
-                <Users size={20} strokeWidth={activeTab === 'hr' ? 2.5 : 2} />
-                <span className="text-[9px] font-bold whitespace-nowrap">Nhân sự</span>
-              </button>
-              <button
-                onClick={() => setActiveTab('payroll')}
-                className={`flex-1 min-w-[60px] flex flex-col items-center gap-0.5 transition-colors ${activeTab === 'payroll' ? 'text-brand-600' : 'text-gray-400 hover:text-gray-600'}`}
-              >
-                <Briefcase size={20} strokeWidth={activeTab === 'payroll' ? 2.5 : 2} />
-                <span className="text-[9px] font-bold whitespace-nowrap">Tác vụ</span>
-              </button>
-            </>
-          )}
-
-          <button
-            onClick={() => setActiveTab('salary')}
-            className={`flex-1 min-w-[60px] flex flex-col items-center gap-0.5 transition-colors ${activeTab === 'salary' ? 'text-brand-600' : 'text-gray-400 hover:text-gray-600'}`}
-          >
-            <DollarSign size={20} strokeWidth={activeTab === 'salary' ? 2.5 : 2} />
-            <span className="text-[9px] font-bold whitespace-nowrap">Lương</span>
-          </button>
+            );
+          })}
         </div>
 
         {/* Admin Panel Modal */}

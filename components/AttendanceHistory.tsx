@@ -20,7 +20,7 @@ export const AttendanceHistory: React.FC<Props> = ({ logs }) => {
   const sortedLogs = [...logs].slice(0, 30);
 
   return (
-    <div className="flex flex-col space-y-3 px-1 pb-20">
+    <div className="flex flex-col space-y-3 px-1 pb-20 lg:pb-0">
       <div className="mb-2">
         <span className="inline-block bg-white/90 backdrop-blur text-brand-600 px-3 py-1 rounded-full shadow-sm text-xs font-bold uppercase tracking-wider">
           Lịch sử hôm nay

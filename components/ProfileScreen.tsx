@@ -201,7 +201,7 @@ export const ProfileScreen: React.FC<Props> = ({
 
   return createPortal(
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm animate-fade-in">
-      <div className="bg-white w-full max-w-md sm:rounded-2xl rounded-t-3xl shadow-2xl overflow-hidden flex flex-col h-[92vh] sm:h-[88vh]">
+      <div className="bg-white w-full max-w-md lg:max-w-2xl sm:rounded-2xl rounded-t-3xl shadow-2xl overflow-hidden flex flex-col h-[92vh] sm:h-[88vh]">
 
         {/* Header */}
         <div className="bg-gradient-to-r from-brand-600 to-brand-700 p-4 flex justify-between items-center text-white shrink-0">

@@ -246,52 +246,8 @@ export const EmployeeManagement: React.FC<Props> = ({ employees, onAdd, onEdit, 
     return `${years} năm`;
   };
 
-  const renderEmployeeRow = (emp: UserProfile) => (
-    <div key={emp.id} className={`bg-white p-4 rounded-2xl border ${emp.status === 'PENDING' ? 'border-orange-200 bg-orange-50/50' : emp.status === 'LOCKED' ? 'border-red-100 bg-red-50/30' : 'border-gray-100'} shadow-sm flex items-center gap-4 animate-fade-in group relative overflow-hidden`}>
-      <div className={`absolute left-0 top-0 bottom-0 w-1 ${emp.role === 'Admin' ? 'bg-blue-500' :
-        emp.status === 'PENDING' ? 'bg-orange-500' :
-          emp.status === 'LOCKED' ? 'bg-red-500' :
-            emp.role === 'Nhân Viên Sản Xuất' ? 'bg-green-500' : 'bg-purple-500'
-        }`}></div>
-
-      <img
-        src={emp.avatar}
-        alt={emp.name}
-        className={`w-12 h-12 rounded-full object-cover border border-gray-100 bg-gray-200 ${emp.status === 'LOCKED' ? 'grayscale opacity-70' : ''}`}
-      />
-
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <h3 className={`font-bold truncate ${emp.status === 'LOCKED' ? 'text-gray-500 line-through' : 'text-gray-800'}`}>{emp.name}</h3>
-          {emp.status === 'PENDING' && (
-            <span className="text-[10px] bg-orange-500 text-white px-1.5 py-0.5 rounded font-bold uppercase">Chờ duyệt</span>
-          )}
-          {emp.status === 'LOCKED' && (
-            <span className="text-[10px] bg-red-500 text-white px-1.5 py-0.5 rounded font-bold uppercase">Đã khóa</span>
-          )}
-          {emp.resignationDate && emp.status !== 'LOCKED' && (
-            <span className="text-[10px] bg-gray-500 text-white px-1.5 py-0.5 rounded font-bold uppercase">Nghỉ việc {format(new Date(emp.resignationDate), 'dd/MM/yy')}</span>
-          )}
-        </div>
-        <div className="flex flex-col gap-0.5 mt-0.5">
-          <span className="text-[11px] font-bold uppercase tracking-wide text-gray-500 truncate">
-            {emp.role}
-          </span>
-          <div className="flex items-center gap-1 mt-0.5">
-            {emp.employeeCode && (
-              <span className="text-[10px] font-mono text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded w-fit">
-                {emp.employeeCode}
-              </span>
-            )}
-            {emp.weekendGroup && (
-              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded w-fit" title="Nhóm làm Chủ Nhật luân phiên">
-                CN: {emp.weekendGroup}
-              </span>
-            )}
-          </div>
-        </div>
-      </div>
-
+  // Nút thao tác của một nhân viên — dùng chung cho thẻ (điện thoại) và bảng (máy tính)
+  const renderRowActions = (emp: UserProfile) => (
       <div className="flex items-center gap-2">
         {emp.status === 'LOCKED' ? (
           <>
@@ -343,11 +299,126 @@ export const EmployeeManagement: React.FC<Props> = ({ employees, onAdd, onEdit, 
           </>
         )}
       </div>
+  );
+
+  // Bảng nhân viên cho máy tính (≥ lg). Bấm dòng = mở bảng công/lương như nút con mắt.
+  const renderEmployeeTable = (list: UserProfile[], emptyText: string) => (
+    <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm border-collapse">
+          <thead className="bg-gray-50 border-b border-gray-200">
+            <tr className="text-[11px] font-bold uppercase tracking-wide text-gray-500">
+              <th className="px-3 py-2.5 text-left">Nhân viên</th>
+              <th className="px-3 py-2.5 text-left">Mã NV</th>
+              <th className="px-3 py-2.5 text-left">Chức vụ</th>
+              <th className="px-3 py-2.5 text-left">Số điện thoại</th>
+              <th className="px-3 py-2.5 text-left">Ngày vào làm</th>
+              <th className="px-3 py-2.5 text-left">Hợp đồng</th>
+              <th className="px-3 py-2.5 text-right">Lương CB</th>
+              <th className="px-3 py-2.5 text-right">Phụ cấp</th>
+              <th className="px-3 py-2.5 text-center">Nhóm CN</th>
+              <th className="px-3 py-2.5 text-right">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.length === 0 && (
+              <tr><td colSpan={10} className="text-center text-gray-400 py-10">{emptyText}</td></tr>
+            )}
+            {list.map(emp => {
+              const clickable = emp.status !== 'PENDING' && emp.status !== 'LOCKED';
+              return (
+                <tr
+                  key={emp.id}
+                  onClick={clickable ? () => onView(emp) : undefined}
+                  className={`border-b border-gray-100 ${clickable ? 'cursor-pointer hover:bg-orange-50/40' : ''} ${emp.status === 'PENDING' ? 'bg-orange-50/60' : emp.status === 'LOCKED' ? 'bg-red-50/40' : ''}`}
+                  title={clickable ? 'Bấm để xem bảng công / lương' : undefined}
+                >
+                  <td className="px-3 py-2">
+                    <div className="flex items-center gap-3 min-w-[200px]">
+                      <img src={emp.avatar} alt={emp.name} className={`w-9 h-9 rounded-full object-cover bg-gray-200 border border-gray-100 ${emp.status === 'LOCKED' ? 'grayscale opacity-70' : ''}`} />
+                      <div className="min-w-0">
+                        <div className={`font-bold truncate ${emp.status === 'LOCKED' ? 'text-gray-500 line-through' : 'text-gray-800'}`}>{emp.name}</div>
+                        <div className="flex gap-1">
+                          {emp.status === 'PENDING' && <span className="text-[10px] bg-orange-500 text-white px-1.5 rounded font-bold uppercase">Chờ duyệt</span>}
+                          {emp.status === 'LOCKED' && <span className="text-[10px] bg-red-500 text-white px-1.5 rounded font-bold uppercase">Đã khóa</span>}
+                          {emp.resignationDate && emp.status !== 'LOCKED' && <span className="text-[10px] bg-gray-500 text-white px-1.5 rounded font-bold uppercase">Nghỉ việc {format(new Date(emp.resignationDate), 'dd/MM/yy')}</span>}
+                          {emp.role === 'Admin' && <span className="text-[10px] bg-blue-500 text-white px-1.5 rounded font-bold uppercase">Admin</span>}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="px-3 py-2 font-mono text-xs text-blue-600 whitespace-nowrap">{emp.employeeCode || ''}</td>
+                  <td className="px-3 py-2 text-gray-600 whitespace-nowrap">{emp.role}</td>
+                  <td className="px-3 py-2 text-gray-600 tabular-nums whitespace-nowrap">{emp.phone || <span className="text-gray-300">—</span>}</td>
+                  <td className="px-3 py-2 text-gray-600 tabular-nums whitespace-nowrap">{emp.contractDate ? format(new Date(emp.contractDate), 'dd/MM/yyyy') : <span className="text-gray-300">—</span>}</td>
+                  <td className="px-3 py-2 text-gray-600 whitespace-nowrap">{emp.contractType || <span className="text-gray-300">—</span>}</td>
+                  <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{emp.baseSalary ? emp.baseSalary.toLocaleString('vi-VN') : <span className="text-gray-300">—</span>}</td>
+                  <td className="px-3 py-2 text-right tabular-nums whitespace-nowrap">{emp.allowance ? emp.allowance.toLocaleString('vi-VN') : <span className="text-gray-300">—</span>}</td>
+                  <td className="px-3 py-2 text-center">{emp.weekendGroup ? <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded">{emp.weekendGroup}</span> : <span className="text-gray-300">—</span>}</td>
+                  <td className="px-3 py-2" onClick={e => e.stopPropagation()}>
+                    <div className="flex justify-end">{renderRowActions(emp)}</div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+
+  const renderEmployeeRow = (emp: UserProfile) => (
+    <div key={emp.id} className={`bg-white p-4 rounded-2xl border ${emp.status === 'PENDING' ? 'border-orange-200 bg-orange-50/50' : emp.status === 'LOCKED' ? 'border-red-100 bg-red-50/30' : 'border-gray-100'} shadow-sm flex items-center gap-4 animate-fade-in group relative overflow-hidden`}>
+      <div className={`absolute left-0 top-0 bottom-0 w-1 ${emp.role === 'Admin' ? 'bg-blue-500' :
+        emp.status === 'PENDING' ? 'bg-orange-500' :
+          emp.status === 'LOCKED' ? 'bg-red-500' :
+            emp.role === 'Nhân Viên Sản Xuất' ? 'bg-green-500' : 'bg-purple-500'
+        }`}></div>
+
+      <img
+        src={emp.avatar}
+        alt={emp.name}
+        className={`w-12 h-12 rounded-full object-cover border border-gray-100 bg-gray-200 ${emp.status === 'LOCKED' ? 'grayscale opacity-70' : ''}`}
+      />
+
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center gap-2">
+          <h3 className={`font-bold truncate ${emp.status === 'LOCKED' ? 'text-gray-500 line-through' : 'text-gray-800'}`}>{emp.name}</h3>
+          {emp.status === 'PENDING' && (
+            <span className="text-[10px] bg-orange-500 text-white px-1.5 py-0.5 rounded font-bold uppercase">Chờ duyệt</span>
+          )}
+          {emp.status === 'LOCKED' && (
+            <span className="text-[10px] bg-red-500 text-white px-1.5 py-0.5 rounded font-bold uppercase">Đã khóa</span>
+          )}
+          {emp.resignationDate && emp.status !== 'LOCKED' && (
+            <span className="text-[10px] bg-gray-500 text-white px-1.5 py-0.5 rounded font-bold uppercase">Nghỉ việc {format(new Date(emp.resignationDate), 'dd/MM/yy')}</span>
+          )}
+        </div>
+        <div className="flex flex-col gap-0.5 mt-0.5">
+          <span className="text-[11px] font-bold uppercase tracking-wide text-gray-500 truncate">
+            {emp.role}
+          </span>
+          <div className="flex items-center gap-1 mt-0.5">
+            {emp.employeeCode && (
+              <span className="text-[10px] font-mono text-blue-600 bg-blue-50 px-1.5 py-0.5 rounded w-fit">
+                {emp.employeeCode}
+              </span>
+            )}
+            {emp.weekendGroup && (
+              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded w-fit" title="Nhóm làm Chủ Nhật luân phiên">
+                CN: {emp.weekendGroup}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {renderRowActions(emp)}
     </div>
   );
 
   return (
-    <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden min-h-[60vh] relative z-10 pb-20 flex flex-col h-full">
+    <div className="bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden min-h-[60vh] relative z-10 pb-20 lg:pb-6 flex flex-col h-full">
       {/* Header */}
       <div className="bg-white p-5 border-b border-gray-100 sticky top-0 z-20">
         <div className="flex items-center justify-between">
@@ -371,17 +442,19 @@ export const EmployeeManagement: React.FC<Props> = ({ employees, onAdd, onEdit, 
             </button>
             <button
               onClick={onQuickBonus}
-              className="bg-green-600 text-white p-2.5 rounded-xl shadow-lg shadow-green-200 active:scale-95 transition-all"
+              className="bg-green-600 text-white p-2.5 rounded-xl shadow-lg shadow-green-200 active:scale-95 transition-all flex items-center gap-2"
               title="Thưởng/Phạt nhanh"
             >
               <DollarSign size={20} />
+              <span className="text-xs font-bold hidden lg:inline">Thưởng/Phạt</span>
             </button>
             <button
               onClick={handleOpenAdd}
-              className="bg-gray-900 text-white p-2.5 rounded-xl shadow-lg shadow-gray-200 active:scale-95 transition-all"
+              className="bg-gray-900 text-white p-2.5 rounded-xl shadow-lg shadow-gray-200 active:scale-95 transition-all flex items-center gap-2"
               title="Thêm nhân viên"
             >
               <Plus size={20} />
+              <span className="text-xs font-bold hidden lg:inline">Thêm nhân viên</span>
             </button>
           </div>
         </div>
@@ -429,7 +502,16 @@ export const EmployeeManagement: React.FC<Props> = ({ employees, onAdd, onEdit, 
       </div>
 
       {/* List */}
-      <div className="p-4 space-y-3 overflow-y-auto flex-1 bg-gray-50/50 no-scrollbar">
+      {/* Máy tính: bảng nhân viên */}
+      <div className="hidden lg:block p-4 flex-1 bg-gray-50/50">
+        {activeTab === 'ACTIVE'
+          ? renderEmployeeTable([...pendingEmployees, ...activeEmployees], 'Không tìm thấy nhân viên nào.')
+          : activeTab === 'RESIGNED'
+            ? renderEmployeeTable(resignedEmployees, 'Không có nhân viên đã nghỉ việc.')
+            : renderEmployeeTable(lockedEmployees, 'Không có tài khoản bị khóa.')}
+      </div>
+
+      <div className="p-4 space-y-3 overflow-y-auto flex-1 bg-gray-50/50 no-scrollbar lg:hidden">
 
         {activeTab === 'ACTIVE' ? (
           <>

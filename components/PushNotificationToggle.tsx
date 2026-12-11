@@ -5,9 +5,11 @@ import { supabase } from '../utils/supabaseClient';
 
 interface Props {
   userId: string;
+  /** dark = trên dải xanh (điện thoại); light = trên thanh trắng (máy tính) */
+  variant?: 'dark' | 'light';
 }
 
-export const PushNotificationToggle: React.FC<Props> = ({ userId }) => {
+export const PushNotificationToggle: React.FC<Props> = ({ userId, variant = 'dark' }) => {
   const [isEnabled, setIsEnabled] = useState(false);
   const [showPanel, setShowPanel] = useState(false);
 
@@ -68,8 +70,10 @@ export const PushNotificationToggle: React.FC<Props> = ({ userId }) => {
       <button
         onClick={() => setShowPanel(!showPanel)}
         className={`p-2 rounded-full backdrop-blur-sm relative transition-colors duration-200 ${
-          isEnabled ? 'bg-green-500/30 text-green-100' : 'bg-white/10 text-white/70'
-        } hover:bg-white/20`}
+          variant === 'light'
+            ? (isEnabled ? 'bg-green-50 text-green-600 hover:bg-green-100' : 'bg-gray-100 text-gray-500 hover:bg-gray-200')
+            : `${isEnabled ? 'bg-green-500/30 text-green-100' : 'bg-white/10 text-white/70'} hover:bg-white/20`
+        }`}
         title={isEnabled ? 'Th\u00F4ng b\u00E1o: B\u1EACT' : 'Th\u00F4ng b\u00E1o: T\u1EAFT'}
       >
         {isEnabled ? <Bell size={18} /> : <BellOff size={18} />}

@@ -47,7 +47,7 @@ export const BirthdayAlert: React.FC<Props> = ({ user, employees = [] }) => {
     if (!showMyBirthday && !showColleagueBirthday) return null;
 
     return (
-        <div className="fixed top-20 left-4 z-50 flex flex-col gap-4">
+        <div className="fixed top-20 left-4 lg:left-[16rem] xl:left-[17rem] z-50 flex flex-col gap-4">
 
             {/* My Birthday Alert */}
             {showMyBirthday && user && (

@@ -64,6 +64,27 @@
 | `employee_directory` | **VIEW** danh bạ rút gọn (8 cột: id, tên, ảnh, chức vụ, trạng thái, mã NV, ngày sinh, ngày nghỉ việc — **không** lương/email/SĐT). Nhân viên thường đọc đồng nghiệp qua đây. Xem mục 2. |
 | Storage `avatars` | Bucket **công khai** chứa ảnh đại diện: `{uid}/pending-{ts}.jpg` (chờ duyệt) và `{uid}/{ts}.jpg` (đã duyệt / Admin đổi). Xem mục 6c. |
 
+### Giao diện theo kích thước màn hình
+| Khổ màn hình | Bố cục |
+|------|-------|
+| Điện thoại (< 768px) | Một cột rộng tối đa 448px, thanh tab dưới đáy. |
+| Máy tính bảng (768–1023px) | Nội dung giãn hết chiều ngang, vẫn dùng thanh tab dưới đáy. |
+| Máy tính (≥ 1024px, mốc `lg` của Tailwind) | **Thanh điều hướng bên trái** + thanh tiêu đề trắng gọn (tên trang, GPS, cấu hình, thông báo, đăng xuất); thanh dưới và dải xanh ẩn. Nội dung rộng tối đa 1600px. Các màn nhiều dữ liệu đổi sang **dạng bảng** (xem dưới). |
+
+App tự chọn bố cục theo **độ rộng cửa sổ** (CSS), không theo loại thiết bị: thu nhỏ cửa sổ máy tính dưới 1024px là về giao diện điện thoại.
+
+**Màn dạng bảng trên máy tính** — điện thoại vẫn dùng đúng thẻ cũ (bảng bọc `hidden lg:block`, thẻ bọc `lg:hidden`). Bảng chỉ trình bày lại số đã tính sẵn (`MonthlySalaryReport`, `DailyStats`), **không tính lại** lương/công, nên luôn khớp với thẻ và Excel.
+
+| Màn | Component | Nội dung |
+|------|-------|-------|
+| Tổng quan (chỉ Admin, chỉ máy tính) | `AdminDashboard` | Ô số: NV đang làm, đã chấm công / cần chấm, đi trễ, nghỉ phép, **thực lĩnh tạm tính tháng** (cộng `netSalary` bằng đúng `calculateMonthlySalary` và danh sách NV của Tác vụ — bằng "Tổng thực lãnh cần thanh toán" trong cửa sổ Tổng kết lương), đơn chờ duyệt. Bảng chấm công hôm nay (chưa chấm lên đầu, rồi trễ). Đơn chờ, lịch nghỉ 7 ngày tới, sinh nhật tháng. Trễ / nghỉ / ngày nghỉ tuần lấy từ `calculateDailyStats`. Admin mở trên máy tính vào thẳng tab này. NV tính = đang làm, trừ tài khoản Admin (giống bảng lương). |
+| Tác vụ → Bảng Lương | `PayrollDesktopTable` | Một dòng/NV: xác nhận, đi làm, phép/lễ, công OT, lương đi làm/phép/OT, phụ cấp, thưởng, phạt trễ, phạt khác, BH, trước ứng, đã ứng, **thực lĩnh**; dòng tổng; sắp xếp theo tên / công / thực lĩnh; bấm dòng xem lý do thưởng phạt + tách BHXH/BHYT/BHTN. |
+| Lịch sử (NV) và Nhân sự → chi tiết → Bảng Công | `AttendanceDesktopTable` | Một dòng/ngày: 4 mốc giờ (giờ sửa tay tô đỏ), công chuẩn, công OT, tổng, ghi chú (trễ, giải trình, đơn OT, sửa tay); dòng tổng tháng; bấm dòng xem chi tiết OT, đơn trong ngày, log gốc. Cột thao tác: NV có Giải trình / Khai OT, Admin có Sửa. |
+| Nhân sự | `renderEmployeeTable` trong `EmployeeManagement` | Mã NV, chức vụ, SĐT, ngày vào, HĐ, lương CB, phụ cấp, nhóm CN, thao tác; bấm dòng mở bảng công/lương. |
+| Duyệt đơn | trong `RequestApproval` | Chọn nhiều, NV, loại, ngày, nội dung tóm tắt, lý do, giờ gửi/duyệt, Duyệt / Từ chối / Hoàn duyệt / Xoá ngay trên dòng. |
+
+Danh sách tab nằm ở một chỗ (`navItems` trong `App.tsx`) cho cả thanh dưới lẫn thanh bên: thêm tab mới thì chỉ sửa ở đó (`desktopOnly: true` = chỉ hiện trên thanh bên).
+
 ---
 
 ## 2. Xác thực & Phân quyền

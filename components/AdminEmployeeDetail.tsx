@@ -21,6 +21,7 @@ import { calculateDailyStats } from '../utils/attendanceCalculator';
 import { calculateMonthlySalary, getBirthdayBonusForMonth, isVirtualBonus } from '../utils/salaryCalculator';
 import { ArrowLeft, Calendar, DollarSign, AlertTriangle, FileText, CheckCircle2, Clock, ChevronLeft, ChevronRight, Plus, Trash2, SlidersHorizontal, Edit2, ChevronDown, Check, Search, Repeat } from 'lucide-react';
 import { SalaryView } from './SalaryView';
+import { AttendanceDesktopTable } from './AttendanceDesktopTable';
 import { BonusPenaltyModal } from './BonusPenaltyModal';
 import { AttendanceEditModal } from './AttendanceEditModal';
 import { SalaryChangeModal } from './SalaryChangeModal';
@@ -463,7 +464,23 @@ export const AdminEmployeeDetail: React.FC<Props> = ({
 
         {/* TAB 1: ATTENDANCE */}
         {activeTab === 'ATTENDANCE' && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-10">
+          <div className="hidden lg:block pb-6">
+            <AttendanceDesktopTable
+              stats={monthData.stats}
+              renderActions={(stat) => (
+                <button
+                  onClick={() => handleEditClick(stat)}
+                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-600 bg-blue-50 border border-blue-100 px-2.5 py-1 rounded-lg hover:bg-blue-100"
+                  title="Chỉnh sửa ngày công"
+                >
+                  <Edit2 size={12} /> Sửa
+                </button>
+              )}
+            />
+          </div>
+        )}
+        {activeTab === 'ATTENDANCE' && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pb-10 lg:hidden">
             {monthData.stats.map(stat => {
               // Future dates without override: Hide
               if (stat.status === 'future' && !stat.isOverride) return null;
@@ -701,7 +718,7 @@ export const AdminEmployeeDetail: React.FC<Props> = ({
 
         {/* TAB 3: BONUS & PENALTY (Renamed from ADJUST) */}
         {activeTab === 'ADJUST' && (
-          <div className="space-y-4 pb-10">
+          <div className="space-y-4 pb-10 lg:max-w-4xl">
             <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm min-h-[400px]">
               <div className="flex justify-between items-start mb-4">
                 <div>
@@ -783,7 +800,7 @@ export const AdminEmployeeDetail: React.FC<Props> = ({
 
         {/* TAB 4: SALARY HISTORY */}
         {activeTab === 'HISTORY' && (
-          <div className="pb-20">
+          <div className="pb-20 lg:pb-4 lg:max-w-4xl">
             <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm min-h-[400px]">
               <div className="flex justify-between items-start mb-6">
                 <div>

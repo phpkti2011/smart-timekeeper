@@ -3591,7 +3591,8 @@ const App: React.FC = () => {
 
               {/* Today History — cột phải trên máy tính */}
               <div className="min-w-0 lg:bg-white lg:rounded-3xl lg:shadow-xl lg:border lg:border-gray-100/50 lg:p-6">
-                <AttendanceHistory logs={myLogs} />
+                {/* Chỉ log của HÔM NAY — trước đây truyền cả tháng nên khung "Lịch sử hôm nay" hiện cả ngày cũ */}
+                <AttendanceHistory logs={myLogs.filter(l => isSameDay(l.timestamp, new Date()))} />
               </div>
             </div>
           )}

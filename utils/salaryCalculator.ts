@@ -3,6 +3,7 @@ import {
   eachDayOfInterval,
   startOfMonth,
   endOfMonth,
+  startOfDay,
   isSameDay,
   isSunday,
   isFuture,
@@ -30,7 +31,7 @@ import {
   SwapRequest
 } from '../types';
 import { calculateDailyStats } from './attendanceCalculator';
-import { isPaidLeaveType, accruesAnnualLeave } from './leaveTypes';
+import { isPaidLeaveType, isInsuranceLeaveType, accruesAnnualLeave } from './leaveTypes';
 import { resolveRestDay } from './restDay';
 
 // Helper to determine the effective salary attributes based on history
@@ -241,11 +242,15 @@ export interface InsuranceBreakdown {
 /**
  * Phần bảo hiểm nhân viên đóng: BHXH 8% + BHYT 1,5% + BHTN 1% = 10,5% lương đóng BH.
  *
- * Tháng nghỉ việc: theo hướng dẫn BHXH, ai không làm việc và không hưởng lương
- * từ 14 ngày trở lên trong tháng thì tháng đó không đóng. Ở đây chỉ áp cho
- * nhân viên ĐÃ NGHỈ VIỆC (anh Phúc chốt 07/12/2026), dùng công hưởng lương
- * (đi làm + phép có lương + lễ) so với 14. Người đang làm mà nghỉ không lương
- * dài vẫn trừ đủ — Admin tự xử lý nếu cần.
+ * Theo hướng dẫn BHXH, ai không làm việc và không hưởng lương (hoặc nghỉ hưởng
+ * thai sản) từ 14 ngày làm việc trở lên trong tháng thì tháng đó không đóng.
+ * Hai đường miễn:
+ *  1. NV ĐÃ NGHỈ VIỆC (chốt 07/12/2026): công hưởng lương (đi làm + phép có lương
+ *     + lễ) dưới 14.
+ *  2. NV đang làm (chốt 11/12/2026): nghỉ từ 14 ngày làm việc trở lên theo đơn ĐÃ
+ *     DUYỆT loại "BHXH chi trả" (thai sản, ốm...) hoặc "không lương" — đếm cả ngày
+ *     chưa tới trong tháng (xem countNoPayLeaveDays) nên tạm tính giữa tháng vẫn đúng.
+ *     Vắng mà KHÔNG có đơn thì vẫn trừ đủ: phần mềm không đoán lý do vắng.
  *
  * Làm tròn: tổng giữ nguyên như trước (10,5% rồi tròn nghìn) để không đổi số
  * cũ; BHYT, BHTN tròn nghìn riêng, BHXH = phần còn lại để 3 dòng cộng đúng tổng.
@@ -254,7 +259,8 @@ export const computeInsuranceDeduction = (
   insuranceSalary: number,
   paidDays: number,
   resignationDate: Date | null,
-  targetDate: Date
+  targetDate: Date,
+  noPayLeaveDays: number = 0 // ngày làm việc nghỉ theo đơn BHXH chi trả / không lương
 ): InsuranceBreakdown => {
   if (resignationDate && resignationDate <= endOfMonth(targetDate) && paidDays < INSURANCE_MIN_PAID_DAYS) {
     return {
@@ -262,10 +268,53 @@ export const computeInsuranceDeduction = (
       exemptReason: `Nghỉ việc ${format(resignationDate, 'dd/MM/yyyy')}, tháng này làm ${paidDays} công (dưới ${INSURANCE_MIN_PAID_DAYS}) nên không đóng BH`,
     };
   }
+  if (noPayLeaveDays >= INSURANCE_MIN_PAID_DAYS) {
+    return {
+      total: 0, bhxh: 0, bhyt: 0, bhtn: 0,
+      exemptReason: `Tháng này nghỉ ${noPayLeaveDays} ngày theo đơn (BHXH chi trả / không lương), từ ${INSURANCE_MIN_PAID_DAYS} ngày trở lên nên không đóng BH`,
+    };
+  }
   const total = roundToThousands(insuranceSalary * 0.105);
   const bhyt = roundToThousands(insuranceSalary * 0.015);
   const bhtn = roundToThousands(insuranceSalary * 0.01);
   return { total, bhxh: total - bhyt - bhtn, bhyt, bhtn };
+};
+
+/**
+ * Số NGÀY LÀM VIỆC trong tháng nghỉ theo đơn ĐÃ DUYỆT loại BHXH chi trả hoặc không
+ * lương — căn cứ miễn bảo hiểm (computeInsuranceDeduction, đường 2).
+ * Đếm CẢ THÁNG, kể cả ngày chưa tới: đơn thai sản đã duyệt thì biết trước, tạm tính
+ * giữa tháng phải ra đúng. Cùng quy tắc nhận đơn với calculateDailyStats (đơn APPROVED
+ * phủ ngày đó; ngày nghỉ tuần — kể cả T7 đã đổi — và ngày lễ cả ngày không tính), nhưng
+ * KHÔNG gọi calculateDailyStats: hàm đó coi ngày không có log là "vắng" và bỏ mất đơn
+ * nửa ngày. Đơn nửa ngày (1 ngày, sáng/chiều) tính 0,5. Ngoài thời gian làm việc
+ * (trước ngày vào / sau ngày nghỉ việc) không đếm.
+ */
+export const countNoPayLeaveDays = (
+  targetDate: Date,
+  employee: UserProfile,
+  leaveRequests: LeaveRequest[],
+  holidays: Holiday[] = [],
+  swapRequests: SwapRequest[] = []
+): number => {
+  const contract = employee.contractDate ? startOfDay(new Date(employee.contractDate)) : null;
+  const resign = employee.resignationDate ? startOfDay(new Date(employee.resignationDate)) : null;
+  const mine = leaveRequests.filter(r => r.userId === employee.id || !r.userId);
+  let days = 0;
+  eachDayOfInterval({ start: startOfMonth(targetDate), end: endOfMonth(targetDate) }).forEach(day => {
+    if (contract && day < contract) return;
+    if (resign && day > resign) return;
+    if (resolveRestDay(day, swapRequests, holidays).isRestDay) return;
+    const holiday = holidays.find(h => isSameDay(h.date, day));
+    if (holiday && (!holiday.duration || holiday.duration === 'FULL')) return;
+    const lv = mine.find(r =>
+      r.status === 'APPROVED' &&
+      day >= startOfDay(r.startDate) && day <= startOfDay(r.endDate));
+    if (!lv || !(isInsuranceLeaveType(lv.leaveType) || lv.leaveType === 'UNPAID')) return;
+    const fullDay = lv.duration === 'FULL' || !isSameDay(lv.startDate, lv.endDate);
+    days += fullDay ? 1 : 0.5;
+  });
+  return days;
 };
 
 export const calculateMonthlySalary = (
@@ -523,9 +572,11 @@ export const calculateMonthlySalary = (
 
   latePenalty = roundToThousands(latePenalty);
 
-  // Insurance — 10,5% lương đóng BH (theo lịch sử lương); tháng nghỉ việc dưới 14 công thì không trừ
+  // Insurance — 10,5% lương đóng BH (theo lịch sử lương); miễn khi nghỉ việc dưới 14 công
+  // hoặc nghỉ từ 14 ngày làm việc theo đơn BHXH chi trả / không lương
   const insurance = computeInsuranceDeduction(
-    effectiveAttributes.insuranceSalary, totalActualWorkDays, employeeResignDate, targetDate
+    effectiveAttributes.insuranceSalary, totalActualWorkDays, employeeResignDate, targetDate,
+    countNoPayLeaveDays(targetDate, employee, leaveRequests, holidays, mySwaps)
   );
   const insuranceDeduction = insurance.total;
 

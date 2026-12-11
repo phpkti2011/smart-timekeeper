@@ -62,11 +62,11 @@ export const AdminDashboard: React.FC<Props> = ({
   // Thực lĩnh tạm tính tháng này: CÙNG cách tính với màn Tác vụ (AdminPayrollManagement) —
   // NV thuộc bảng lương tháng (trừ Admin) → calculateMonthlySalary → cộng netSalary.
   // Bằng đúng "Tổng thực lãnh cần thanh toán" trong cửa sổ Tổng kết lương.
-  const monthNet = useMemo(() => {
+  const { monthNet, negativeCount } = useMemo(() => {
     const month = startOfMonth(today);
-    return employees
+    const nets = employees
       .filter(emp => emp.role !== 'Admin' && isPayrollEmployee(emp, month))
-      .reduce((sum, emp) => sum + calculateMonthlySalary(
+      .map(emp => calculateMonthlySalary(
         month,
         logs.filter(l => l.userId === emp.id),
         otRequests.filter(r => r.userId === emp.id),
@@ -79,7 +79,8 @@ export const AdminDashboard: React.FC<Props> = ({
         salaryChanges,
         leaveRequests.filter(r => r.userId === emp.id),
         swapRequests.filter(r => r.userId === emp.id),
-      ).netSalary, 0);
+      ).netSalary);
+    return { monthNet: nets.reduce((a, b) => a + b, 0), negativeCount: nets.filter(n => n < 0).length };
   }, [employees, logs, otRequests, lateRequests, advanceRequests, bonuses, overrides, holidays, salaryChanges, leaveRequests, swapRequests]);
 
   const checkedIn = rows.filter(r => r.logs.length > 0);
@@ -161,6 +162,9 @@ export const AdminDashboard: React.FC<Props> = ({
           <div className="flex-1 min-w-0">
             <div className="text-xl font-black text-gray-900 tabular-nums leading-none whitespace-nowrap">{Math.round(monthNet).toLocaleString('vi-VN')}</div>
             <div className="text-xs text-gray-500 mt-1">Thực lĩnh tạm tính T{format(today, 'MM')}</div>
+            {negativeCount > 0 && (
+              <div className="text-[11px] font-bold text-red-600 mt-0.5 flex items-center gap-1"><AlertTriangle size={11} /> {negativeCount} người thực lĩnh âm</div>
+            )}
           </div>
           <ChevronRight size={18} className="text-emerald-400" />
         </button>

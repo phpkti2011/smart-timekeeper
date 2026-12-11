@@ -13,7 +13,7 @@ Thực lãnh = (Lương theo công + Phụ cấp theo công + THƯỞNG)
 
 Mọi khoản tiền được làm tròn về **1.000đ** gần nhất.
 
-**Bảo hiểm 10,5%** là phần nhân viên đóng theo luật: BHXH 8% + BHYT 1,5% + BHTN 1%, tính trên lương đóng BH. Bảng lương ghi tách 3 mục này. **Tháng nghỉ việc** mà làm **dưới 14 công** (gồm cả phép có lương và lễ) thì không trừ bảo hiểm. Từ 14 công trở lên thì trừ đủ.
+**Bảo hiểm 10,5%** là phần nhân viên đóng theo luật: BHXH 8% + BHYT 1,5% + BHTN 1%, tính trên lương đóng BH. Bảng lương ghi tách 3 mục này. **Tháng nghỉ việc** mà làm **dưới 14 công** (gồm cả phép có lương và lễ) thì không trừ bảo hiểm. Từ 14 công trở lên thì trừ đủ. Người **đang làm** mà trong tháng **nghỉ từ 14 ngày làm việc trở lên theo đơn đã duyệt** loại *BHXH chi trả* (thai sản, ốm...) hoặc *không lương* thì tháng đó cũng không trừ bảo hiểm. Vắng không có đơn thì vẫn trừ. Nếu tổng khoản trừ lớn hơn thu nhập, thực lĩnh được giữ **số âm** (người đó còn nợ công ty) và bảng lương cảnh báo để kiểm tra.
 
 ---
 

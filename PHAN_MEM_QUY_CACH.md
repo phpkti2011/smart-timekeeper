@@ -78,7 +78,7 @@ App tự chọn bố cục theo **độ rộng cửa sổ** (CSS), không theo l
 | Màn | Component | Nội dung |
 |------|-------|-------|
 | Tổng quan (chỉ Admin, chỉ máy tính) | `AdminDashboard` | Ô số: NV đang làm, đã chấm công / cần chấm, đi trễ, nghỉ phép, **thực lĩnh tạm tính tháng** (cộng `netSalary` bằng đúng `calculateMonthlySalary` và danh sách NV của Tác vụ — bằng "Tổng thực lãnh cần thanh toán" trong cửa sổ Tổng kết lương), đơn chờ duyệt. Bảng chấm công hôm nay (chưa chấm lên đầu, rồi trễ). Đơn chờ, lịch nghỉ 7 ngày tới, sinh nhật tháng. Trễ / nghỉ / ngày nghỉ tuần lấy từ `calculateDailyStats`. Admin mở trên máy tính vào thẳng tab này. NV tính = đang làm, trừ tài khoản Admin (giống bảng lương). |
-| Tác vụ → Bảng Lương | `PayrollDesktopTable` | Một dòng/NV: xác nhận, đi làm, phép/lễ, công OT, lương đi làm/phép/OT, phụ cấp, thưởng, phạt trễ, phạt khác, BH, trước ứng, đã ứng, **thực lĩnh**; dòng tổng; sắp xếp theo tên / công / thực lĩnh; bấm dòng xem lý do thưởng phạt + tách BHXH/BHYT/BHTN. |
+| Tác vụ → Bảng Lương | `PayrollDesktopTable` | Một dòng/NV: xác nhận, đi làm, phép/lễ, công OT, lương đi làm/phép/OT, phụ cấp, thưởng, phạt trễ, phạt khác, BHXH 8%, BHYT 1,5%, BHTN 1%, trước ứng, đã ứng, **thực lĩnh** (âm thì tô đỏ + banner cảnh báo); dòng tổng; sắp xếp theo tên / công / thực lĩnh; bấm dòng xem lý do thưởng phạt + tách BHXH/BHYT/BHTN. |
 | Lịch sử (NV) và Nhân sự → chi tiết → Bảng Công | `AttendanceDesktopTable` | Một dòng/ngày: 4 mốc giờ (giờ sửa tay tô đỏ), công chuẩn, công OT, tổng, ghi chú (trễ, giải trình, đơn OT, sửa tay); dòng tổng tháng; bấm dòng xem chi tiết OT, đơn trong ngày, log gốc. Cột thao tác: NV có Giải trình / Khai OT, Admin có Sửa. |
 | Nhân sự | `renderEmployeeTable` trong `EmployeeManagement` | Mã NV, chức vụ, SĐT, ngày vào, HĐ, lương CB, phụ cấp, nhóm CN, thao tác; bấm dòng mở bảng công/lương. |
 | Duyệt đơn | trong `RequestApproval` | Chọn nhiều, NV, loại, ngày, nội dung tóm tắt, lý do, giờ gửi/duyệt, Duyệt / Từ chối / Hoàn duyệt / Xoá ngay trên dòng. |
@@ -898,17 +898,43 @@ insuranceDeduction = insuranceSalary × 10.5%
   | 17/11 | 14 | 525.000đ |
   | Chưa nghỉ việc, chỉ đi 8 công | 8 | 525.000đ |
 
-  Người **đang làm** mà nghỉ không lương dài (≥14 ngày) vẫn bị trừ đủ: luật cũng miễn, nhưng anh Phúc
-  chỉ yêu cầu cho người nghỉ việc. Gặp ca này thì Admin tự xử lý.
+- **Đang làm mà nghỉ từ 14 ngày làm việc theo đơn thì không trừ** (anh Phúc chốt 11/12/2026, cùng quy
+  định BHXH; thai sản thì BHYT do quỹ BHXH đóng). `countNoPayLeaveDays` đếm ngày làm việc có đơn
+  **ĐÃ DUYỆT** loại **BHXH chi trả** (`INSURANCE`: thai sản, ốm...) hoặc **không lương** (`UNPAID`),
+  gộp cả hai loại; nửa ngày = 0,5; bỏ ngày nghỉ tuần (kể cả T7 đã đổi) và ngày lễ cả ngày; chỉ trong
+  khoảng ngày vào → ngày nghỉ việc. Đếm **cả tháng, kể cả ngày chưa tới**, nên tạm tính giữa tháng vẫn
+  đúng (đơn thai sản duyệt trước). Không dùng mốc "dưới 14 công" cho người đang làm vì giữa tháng ai
+  cũng dưới 14 công. **Vắng mà không có đơn → vẫn trừ đủ** (phần mềm không đoán lý do vắng: Admin tạo
+  đơn đúng loại thì tự được miễn). Đơn chờ duyệt, phép năm, nghỉ chế độ có lương **không** tính.
+
+  | Tháng 11/2025 (25 ngày làm việc, BH 5.000.000đ) | Ngày nghỉ theo đơn | Trừ BH |
+  |---|---|---|
+  | Thai sản cả tháng, 0 công | 25 | 0đ → thực lĩnh 0 (trước đây −525.000) |
+  | Không lương 01→17/11 | 14 | 0đ |
+  | Không lương 01→15/11 | 13 | 525.000đ |
+  | BHXH chi trả 01→08 + không lương 10→17 | 7 + 7 = 14 | 0đ |
+  | Không lương 13 ngày + thêm nửa ngày | 13,5 | 525.000đ |
+  | Thai sản cả tháng nhưng đơn **chờ duyệt** | 0 | 525.000đ |
+  | Vắng cả tháng, không có đơn | 0 | 525.000đ (thực lĩnh âm) |
+
+- **Thực lĩnh âm** (khoản trừ > thu nhập) **giữ nguyên số âm** — người đó đang nợ công ty, chặn về 0
+  sẽ mất dấu khoản ứng/phạt chưa thu hồi (anh Phúc chốt 11/12/2026). Bảng lương (máy tính) hiện
+  banner đỏ liệt kê người âm, ô thực lĩnh tô đỏ; thẻ lương điện thoại ghi "Thực lĩnh âm — kiểm tra
+  lại"; ô tiền ở Tổng quan báo số người âm.
+- **Hiển thị tách 3 khoản ở mọi nơi**: phiếu lương, thẻ lương, bảng lương máy tính (3 cột BHXH 8% /
+  BHYT 1,5% / BHTN 1%, tháng miễn hiện "Miễn BH" kèm lý do khi rê chuột), cửa sổ Tổng kết lương
+  (3 dòng con), file Excel (3 cột sau "Bảo Hiểm").
 
 #### Xuất Excel Tổng (tab Lương, Admin)
 File CSV `Bang_Luong_Thang_MM_yyyy.csv` (UTF-8 có BOM, Excel mở được). Các cột theo thứ tự:
 `Mã NV, Họ Tên, Chức Vụ, Công Chuẩn, Công Thực Tế, Công Quy Đổi OT, Lương Theo Công, Phụ Cấp,
-Thưởng, Phạt, Lương Đóng BH, Bảo Hiểm, Ứng Lương, Thực Lãnh`.
+Thưởng, Phạt, Lương Đóng BH, Bảo Hiểm, BHXH 8%, BHYT 1,5%, BHTN 1%, Ứng Lương, Thực Lãnh`.
+- **BHXH 8% / BHYT 1,5% / BHTN 1%** lấy từ `insuranceBreakdown`, cộng lại đúng bằng cột Bảo Hiểm;
+  tháng được miễn thì cả ba bằng 0.
 - **Lương Đóng BH** = `effectiveInsuranceSalary` của tháng đang xem; **để trống** nếu nhân viên
   không có mức đóng BH (không ghi 0). **Bảo Hiểm** = mức này × 10,5% (làm tròn nghìn), nên dòng
-  nào Lương Đóng BH trống thì Bảo Hiểm bằng 0. Tháng nghỉ việc dưới 14 công thì Bảo Hiểm = 0
-  dù cột Lương Đóng BH vẫn có số.
+  nào Lương Đóng BH trống thì Bảo Hiểm bằng 0. Tháng được miễn (nghỉ việc dưới 14 công, hoặc nghỉ
+  từ 14 ngày theo đơn) thì Bảo Hiểm = 0 dù cột Lương Đóng BH vẫn có số.
 - Đừng "sửa" thành `emp.insuranceSalary`: giá trị trên hồ sơ là mức hiện tại, xuất bảng lương
   tháng cũ sẽ ra số sai nếu mức BH đã đổi giữa chừng.
 

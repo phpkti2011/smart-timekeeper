@@ -245,7 +245,7 @@ export const AdminPayrollManagement: React.FC<Props> = ({
         const headers = [
             "Mã NV", "Họ Tên", "Chức Vụ",
             "Công Chuẩn", "Công Thực Tế", "Công Quy Đổi OT",
-            "Lương Theo Công", "Phụ Cấp", "Thưởng", "Phạt", "Lương Đóng BH", "Bảo Hiểm", "Ứng Lương", "Thực Lãnh"
+            "Lương Theo Công", "Phụ Cấp", "Thưởng", "Phạt", "Lương Đóng BH", "Bảo Hiểm", "BHXH 8%", "BHYT 1,5%", "BHTN 1%", "Ứng Lương", "Thực Lãnh"
         ];
 
         const rows = report.details.map(d => {
@@ -270,6 +270,10 @@ export const AdminPayrollManagement: React.FC<Props> = ({
                 // nếu mức BH đã đổi giữa chừng. Người không có mức đóng BH để ô trống.
                 r.effectiveInsuranceSalary > 0 ? r.effectiveInsuranceSalary : '',
                 r.insuranceDeduction,
+                // Tách 3 khoản nhân viên đóng; tháng được miễn BH thì cả 3 bằng 0
+                r.insuranceBreakdown?.bhxh || 0,
+                r.insuranceBreakdown?.bhyt || 0,
+                r.insuranceBreakdown?.bhtn || 0,
                 r.totalAdvances,
                 r.netSalary
             ].join(",");
@@ -437,7 +441,7 @@ export const AdminPayrollManagement: React.FC<Props> = ({
             {/* View: Current Payroll */}
             {activeTab === 'CURRENT' && (
                 <div className="animate-fade-in space-y-4">
-                    <div className="flex items-center gap-3 justify-end lg:items-start">
+                    <div className="flex flex-wrap items-center gap-3 justify-end lg:flex-nowrap lg:items-start">
                         {/* Ô tìm kiếm cùng hàng với các nút — chỉ máy tính */}
                         <div className="relative hidden lg:block flex-1 max-w-sm mr-auto">
                             <Search size={18} className="text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -629,10 +633,15 @@ export const AdminPayrollManagement: React.FC<Props> = ({
                                                 })()}
                                             </div>
                                             <div className="text-right">
-                                                <div className="text-2xl font-black text-indigo-600 leading-none">
+                                                <div className={`text-2xl font-black leading-none ${r.netSalary < 0 ? 'text-red-600' : 'text-indigo-600'}`}>
                                                     {Math.round(r.netSalary).toLocaleString('vi-VN')} <span className="text-xs font-medium text-gray-400">đ</span>
                                                 </div>
                                                 <div className="text-[10px] text-gray-400 font-bold uppercase mt-1">Thực Lãnh</div>
+                                                {r.netSalary < 0 && (
+                                                    <div className="text-[10px] font-bold text-red-600 bg-red-50 border border-red-100 px-1.5 py-0.5 rounded mt-1 inline-flex items-center gap-1">
+                                                        <AlertTriangle size={10} /> Thực lĩnh âm — kiểm tra lại
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
 
@@ -744,7 +753,7 @@ export const AdminPayrollManagement: React.FC<Props> = ({
 
                                             <div className="flex justify-between items-center group/item hover:bg-gray-50 p-1 rounded-lg transition-colors">
                                                 <span className="text-gray-500 font-medium flex items-center gap-2">
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-orange-400"></span> Bảo hiểm (10.5%)
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-orange-400"></span> Bảo hiểm (10,5%)
                                                 </span>
                                                 <span className="font-bold text-red-500">-{Math.round(r.insuranceDeduction).toLocaleString('vi-VN')}</span>
                                             </div>
@@ -867,6 +876,9 @@ export const AdminPayrollManagement: React.FC<Props> = ({
                                         grossAllowance: acc.grossAllowance + r.grossAllowance,
                                         totalBonus: acc.totalBonus + r.totalBonus,
                                         insuranceDeduction: acc.insuranceDeduction + r.insuranceDeduction,
+                                        bhxh: acc.bhxh + (r.insuranceBreakdown?.bhxh || 0),
+                                        bhyt: acc.bhyt + (r.insuranceBreakdown?.bhyt || 0),
+                                        bhtn: acc.bhtn + (r.insuranceBreakdown?.bhtn || 0),
                                         totalLatePenalty: acc.totalLatePenalty + r.latePenalty,
                                         totalOtherFines: acc.totalOtherFines + r.otherFines,
                                         totalAdvances: acc.totalAdvances + r.totalAdvances,
@@ -879,6 +891,9 @@ export const AdminPayrollManagement: React.FC<Props> = ({
                                     grossAllowance: 0,
                                     totalBonus: 0,
                                     insuranceDeduction: 0,
+                                    bhxh: 0,
+                                    bhyt: 0,
+                                    bhtn: 0,
                                     totalLatePenalty: 0,
                                     totalOtherFines: 0,
                                     totalAdvances: 0,
@@ -935,8 +950,13 @@ export const AdminPayrollManagement: React.FC<Props> = ({
 
                                             <div className="px-2 space-y-2 text-sm text-gray-600 border-l-2 border-red-200 ml-2 pl-4">
                                                 <div className="flex justify-between">
-                                                    <span>Bảo hiểm (10.5%)</span>
-                                                    <span className="text-red-500 font-bold">-{Math.round(totals.insuranceDeduction).toLocaleString()} đ</span>
+                                                    <span>Bảo hiểm (10,5%)</span>
+                                                    <span className="text-red-500 font-bold">-{Math.round(totals.insuranceDeduction).toLocaleString('vi-VN')} đ</span>
+                                                </div>
+                                                <div className="pl-3 -mt-1 space-y-0.5 text-xs text-gray-500">
+                                                    <div className="flex justify-between"><span>BHXH 8%</span><span>-{Math.round(totals.bhxh).toLocaleString('vi-VN')} đ</span></div>
+                                                    <div className="flex justify-between"><span>BHYT 1,5%</span><span>-{Math.round(totals.bhyt).toLocaleString('vi-VN')} đ</span></div>
+                                                    <div className="flex justify-between"><span>BHTN 1%</span><span>-{Math.round(totals.bhtn).toLocaleString('vi-VN')} đ</span></div>
                                                 </div>
                                                 <div className="flex justify-between">
                                                     <span>Phạt (Đi trễ / Vi phạm)</span>

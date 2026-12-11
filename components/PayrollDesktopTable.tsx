@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { UserProfile, BonusFine, MonthlySalaryReport } from '../types';
 import { getBirthdayBonusForMonth } from '../utils/salaryCalculator';
 import { reminderBlockReason } from '../utils/salaryReminder';
-import { Bell, CheckCircle, ChevronDown, ChevronUp, ChevronsUpDown, RotateCcw } from 'lucide-react';
+import { AlertTriangle, Bell, CheckCircle, ChevronDown, ChevronUp, ChevronsUpDown, RotateCcw } from 'lucide-react';
 
 // Bảng lương dạng bảng tính cho máy tính (≥ lg). Điện thoại vẫn dùng thẻ trong
 // AdminPayrollManagement. Mọi con số lấy NGUYÊN từ MonthlySalaryReport, giống hệt thẻ —
@@ -79,11 +79,13 @@ export const PayrollDesktopTable: React.FC<Props> = ({
     bonus: t.bonus + x.r.totalBonus,
     late: t.late + x.r.latePenalty,
     fines: t.fines + x.r.otherFines,
-    ins: t.ins + x.r.insuranceDeduction,
+    bhxh: t.bhxh + (x.r.insuranceBreakdown?.bhxh || 0),
+    bhyt: t.bhyt + (x.r.insuranceBreakdown?.bhyt || 0),
+    bhtn: t.bhtn + (x.r.insuranceBreakdown?.bhtn || 0),
     before: t.before + x.beforeAdvance,
     adv: t.adv + x.r.totalAdvances,
     net: t.net + x.r.netSalary,
-  }), { work: 0, leave: 0, ot: 0, workPay: 0, leavePay: 0, otPay: 0, allowance: 0, bonus: 0, late: 0, fines: 0, ins: 0, before: 0, adv: 0, net: 0 }), [rows]);
+  }), { work: 0, leave: 0, ot: 0, workPay: 0, leavePay: 0, otPay: 0, allowance: 0, bonus: 0, late: 0, fines: 0, bhxh: 0, bhyt: 0, bhtn: 0, before: 0, adv: 0, net: 0 }), [rows]);
 
   const toggleSort = (key: SortKey) => {
     if (sortKey === key) setSortAsc(!sortAsc);
@@ -94,9 +96,20 @@ export const PayrollDesktopTable: React.FC<Props> = ({
 
   const th = 'px-2 py-2.5 font-bold text-[11px] uppercase tracking-wide text-gray-500 whitespace-nowrap';
   const td = 'px-2 py-2 whitespace-nowrap text-right tabular-nums';
-  const COLS = 17;
+  const COLS = 19;
+  const negatives = rows.filter(x => x.r.netSalary < 0);
 
   return (
+    <div className="space-y-3">
+    {negatives.length > 0 && (
+      <div className="bg-red-50 border border-red-200 text-red-700 rounded-xl px-4 py-2.5 text-sm flex items-start gap-2">
+        <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+        <div>
+          <b>{negatives.length} người thực lĩnh âm</b> (khoản trừ lớn hơn thu nhập) — kiểm tra lại:{' '}
+          {negatives.map(x => `${x.emp.name} (${money(x.r.netSalary)})`).join(', ')}
+        </div>
+      </div>
+    )}
     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
       <div className="overflow-x-auto">
         <table className="w-full text-sm border-collapse">
@@ -119,7 +132,9 @@ export const PayrollDesktopTable: React.FC<Props> = ({
               <th className={`${th} text-right`}>Thưởng</th>
               <th className={`${th} text-right border-l border-gray-200`}>Phạt trễ</th>
               <th className={`${th} text-right`}>Phạt khác</th>
-              <th className={`${th} text-right`}>Bảo hiểm</th>
+              <th className={`${th} text-right`} title="Bảo hiểm xã hội — nhân viên đóng 8% lương đóng BH">BHXH 8%</th>
+              <th className={`${th} text-right`} title="Bảo hiểm y tế — nhân viên đóng 1,5%">BHYT 1,5%</th>
+              <th className={`${th} text-right`} title="Bảo hiểm thất nghiệp — nhân viên đóng 1%">BHTN 1%</th>
               <th className={`${th} text-right border-l border-gray-200`}>Trước ứng</th>
               <th className={`${th} text-right`}>Đã ứng</th>
               <th className={`${th} text-right bg-indigo-50 text-indigo-700`}>
@@ -182,10 +197,25 @@ export const PayrollDesktopTable: React.FC<Props> = ({
                       {r.latePenalty > 0 ? <>-{money(r.latePenalty)} <span className="text-[10px] text-gray-400">({r.totalLateCount} lần)</span></> : '0'}
                     </td>
                     <td className={`${td} text-red-500`}>{r.otherFines > 0 ? '-' + money(r.otherFines) : '0'}</td>
-                    <td className={`${td} text-red-500`}>{r.insuranceDeduction > 0 ? '-' + money(r.insuranceDeduction) : '0'}</td>
+                    {r.insuranceBreakdown?.exemptReason ? (
+                      <td colSpan={3} className={`${td} text-center`} title={r.insuranceBreakdown.exemptReason}>
+                        <span className="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-100 px-1.5 py-0.5 rounded">Miễn BH</span>
+                      </td>
+                    ) : (
+                      <>
+                        <td className={`${td} text-red-500`}>{r.insuranceBreakdown?.bhxh ? '-' + money(r.insuranceBreakdown.bhxh) : '0'}</td>
+                        <td className={`${td} text-red-500`}>{r.insuranceBreakdown?.bhyt ? '-' + money(r.insuranceBreakdown.bhyt) : '0'}</td>
+                        <td className={`${td} text-red-500`}>{r.insuranceBreakdown?.bhtn ? '-' + money(r.insuranceBreakdown.bhtn) : '0'}</td>
+                      </>
+                    )}
                     <td className={`${td} font-semibold text-gray-800 border-l border-gray-100`}>{money(x.beforeAdvance)}</td>
                     <td className={`${td} text-orange-500`}>{r.totalAdvances > 0 ? '-' + money(r.totalAdvances) : '0'}</td>
-                    <td className={`${td} font-black text-indigo-700 bg-indigo-50/60`}>{money(r.netSalary)}</td>
+                    <td
+                      className={`${td} font-black ${r.netSalary < 0 ? 'text-red-600 bg-red-50' : 'text-indigo-700 bg-indigo-50/60'}`}
+                      title={r.netSalary < 0 ? 'Thực lĩnh âm: khoản trừ lớn hơn thu nhập — kiểm tra lại' : undefined}
+                    >
+                      {r.netSalary < 0 && <AlertTriangle size={12} className="inline mr-1 -mt-0.5" />}{money(r.netSalary)}
+                    </td>
                   </tr>
                   {expanded && (
                     <tr className="bg-indigo-50/30 border-b border-indigo-100">
@@ -212,7 +242,7 @@ export const PayrollDesktopTable: React.FC<Props> = ({
                             {r.latePenalty <= 0 && x.fineItems.length === 0 && <div className="text-gray-400 italic">Không có</div>}
                           </div>
                           <div>
-                            <div className="font-bold text-gray-800 mb-1">Bảo hiểm (10,5%)</div>
+                            <div className="font-bold text-gray-800 mb-1">Bảo hiểm nhân viên đóng (10,5%)</div>
                             {r.insuranceBreakdown?.exemptReason ? (
                               <div className="italic">{r.insuranceBreakdown.exemptReason}</div>
                             ) : r.insuranceBreakdown && r.insuranceDeduction > 0 ? (
@@ -248,7 +278,9 @@ export const PayrollDesktopTable: React.FC<Props> = ({
                 <td className={`${td} text-green-700`}>{money(totals.bonus)}</td>
                 <td className={`${td} text-red-600 border-l border-gray-200`}>{money(totals.late)}</td>
                 <td className={`${td} text-red-600`}>{money(totals.fines)}</td>
-                <td className={`${td} text-red-600`}>{money(totals.ins)}</td>
+                <td className={`${td} text-red-600`}>{money(totals.bhxh)}</td>
+                <td className={`${td} text-red-600`}>{money(totals.bhyt)}</td>
+                <td className={`${td} text-red-600`}>{money(totals.bhtn)}</td>
                 <td className={`${td} border-l border-gray-200`}>{money(totals.before)}</td>
                 <td className={`${td} text-orange-600`}>{money(totals.adv)}</td>
                 <td className={`${td} font-black text-indigo-700 bg-indigo-100`}>{money(totals.net)}</td>
@@ -257,6 +289,7 @@ export const PayrollDesktopTable: React.FC<Props> = ({
           )}
         </table>
       </div>
+    </div>
     </div>
   );
 };

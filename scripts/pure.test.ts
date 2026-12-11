@@ -23,7 +23,7 @@ import {
   groupPushMessages, findDutyHoliday, summarizeSunday, describeSundayDuty, EMPTY_WEEKEND_SCHEDULE
 } from '../utils/weekendGroups';
 import { calculateDailyStats } from '../utils/attendanceCalculator';
-import { calculateMonthlySalary, getVirtualBirthdayBonus, computeInsuranceDeduction } from '../utils/salaryCalculator';
+import { calculateMonthlySalary, getVirtualBirthdayBonus, computeInsuranceDeduction, countNoPayLeaveDays } from '../utils/salaryCalculator';
 import { countLeaveDays, leaveDayMap, findOverlappingLeave, maternityLeaveFromReturnDate, MATERNITY_LEAVE_REASON, explainLeaveDays } from '../utils/leaveTypes';
 import {
   normalizeName, normalizePhone, validateName, validateDateOfBirth, validatePhone, warnPhonePrefix,
@@ -1005,4 +1005,44 @@ test('Bảo hiểm: tháng nghỉ việc dưới 14 công không trừ, từ 14 
   assert.equal(working.insuranceDeduction, 525_000);
   // Nghỉ việc tháng sau → tháng này trừ bình thường
   assert.equal(run('2025-12-10').insuranceDeduction, 525_000);
+});
+
+test('Bảo hiểm: đang làm mà nghỉ từ 14 ngày làm việc theo đơn BHXH chi trả / không lương thì không trừ', () => {
+  const emp = { ...EMP, insuranceSalary: 5_000_000 };
+  // Tháng 11/2025: T7 01/11, CN 02-09-16-23-30 → 25 ngày làm việc
+  const leave = (from: string, to: string, leaveType: 'INSURANCE' | 'UNPAID' | 'PAID', status: 'APPROVED' | 'PENDING' = 'APPROVED', duration: 'FULL' | 'MORNING' = 'FULL') => ({
+    id: `${from}-${leaveType}`, userId: emp.id, userName: emp.name, userAvatar: '', userRole: emp.role,
+    startDate: D(from), endDate: D(to), leaveType, duration, reason: 'test', status,
+  }) as LeaveRequest;
+  const run = (leaves: LeaveRequest[], logs = monthLogs(NOV)) =>
+    calculateMonthlySalary(D(NOV), logs, [], [], [], [], emp, [], [], [], leaves, []);
+
+  // Thai sản cả tháng: 25 ngày, 0 công → không trừ, thực lĩnh 0 thay vì âm
+  const maternity = run([leave('2025-11-01', '2025-11-30', 'INSURANCE')], []);
+  assert.equal(maternity.insuranceDeduction, 0);
+  assert.equal(maternity.netSalary, 0);
+  assert.match(maternity.insuranceBreakdown!.exemptReason!, /nghỉ 25 ngày theo đơn/);
+
+  // Không lương 01→17/11 = 14 ngày làm việc (bỏ CN 02, 09, 16): biên, không trừ
+  assert.equal(countNoPayLeaveDays(D(NOV), emp, [leave('2025-11-01', '2025-11-17', 'UNPAID')]), 14);
+  assert.equal(run([leave('2025-11-01', '2025-11-17', 'UNPAID')]).insuranceDeduction, 0);
+  // 01→15/11 = 13 ngày: trừ đủ
+  assert.equal(run([leave('2025-11-01', '2025-11-15', 'UNPAID')]).insuranceDeduction, 525_000);
+  // 13 ngày + thêm nửa ngày = 13,5: vẫn dưới 14, trừ đủ
+  assert.equal(countNoPayLeaveDays(D(NOV), emp, [
+    leave('2025-11-01', '2025-11-15', 'UNPAID'), leave('2025-11-20', '2025-11-20', 'UNPAID', 'APPROVED', 'MORNING'),
+  ]), 13.5);
+  // Gộp BHXH chi trả + không lương: 01→08 (7 ngày) + 10→17 (7 ngày, bỏ CN 16) = 14 → không trừ
+  assert.equal(run([leave('2025-11-01', '2025-11-08', 'INSURANCE'), leave('2025-11-10', '2025-11-17', 'UNPAID')]).insuranceDeduction, 0);
+  // Bớt một ngày (10→15) = 13 → trừ đủ
+  assert.equal(run([leave('2025-11-01', '2025-11-08', 'INSURANCE'), leave('2025-11-10', '2025-11-15', 'UNPAID')]).insuranceDeduction, 525_000);
+  // Đơn CHỜ DUYỆT không tính; phép năm (có lương) không tính
+  assert.equal(run([leave('2025-11-01', '2025-11-30', 'INSURANCE', 'PENDING')], []).insuranceDeduction, 525_000);
+  assert.equal(run([leave('2025-11-01', '2025-11-30', 'PAID')]).insuranceDeduction, 525_000);
+  // Ngày lễ trong khoảng nghỉ không đếm: 01→17/11 có 1 ngày lễ → 13 ngày → trừ đủ
+  const holidays: Holiday[] = [{ id: 'h', date: D('2025-11-05'), name: 'Lễ test', duration: 'FULL' }];
+  assert.equal(countNoPayLeaveDays(D(NOV), emp, [leave('2025-11-01', '2025-11-17', 'UNPAID')], holidays), 13);
+  // Tháng chưa tới: vẫn đếm đủ theo đơn đã duyệt (tạm tính giữa tháng không bị sai)
+  const future = { ...emp, contractDate: '2024-01-01' };
+  assert.ok(countNoPayLeaveDays(D('2099-03-01'), future, [leave('2099-03-01', '2099-03-31', 'INSURANCE')]) >= 14);
 });

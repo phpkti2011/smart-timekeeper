@@ -64,6 +64,13 @@
 | `employee_directory` | **VIEW** danh bạ rút gọn (8 cột: id, tên, ảnh, chức vụ, trạng thái, mã NV, ngày sinh, ngày nghỉ việc — **không** lương/email/SĐT). Nhân viên thường đọc đồng nghiệp qua đây. Xem mục 2. |
 | Storage `avatars` | Bucket **công khai** chứa ảnh đại diện: `{uid}/pending-{ts}.jpg` (chờ duyệt) và `{uid}/{ts}.jpg` (đã duyệt / Admin đổi). Xem mục 6c. |
 
+### Tải dữ liệu theo tháng
+- Lúc mở app: nạp sẵn dữ liệu từ **ngày 1 của tháng cách đây 3 tháng** đến nay (hôm nay 14/12 → từ 01/09). Không lấy "hôm nay lùi 3 tháng", nếu không nửa đầu tháng xa nhất sẽ thiếu.
+- Lùi về tháng cũ hơn ở **Tác vụ, Lịch sử, Duyệt đơn, Nhân sự → chi tiết, Lương** thì app tự tải riêng tháng đó (`fetchMonthData`):
+  - Log chấm công, thưởng/phạt, sửa công: tải **có phân trang**. Supabase trả tối đa 1.000 dòng mỗi lần, mà cả công ty một tháng có hơn 1.000 lần chấm.
+  - Đơn: lọc theo **ngày áp dụng**, không theo ngày tạo. OT/Trễ/Đổi ngày nghỉ lấy theo cột `date`; Nghỉ phép lấy theo khoảng `start_date`–`end_date` có giao với tháng; Ứng lương/Đổi thông tin lấy theo `created_at`.
+  - Tải lỗi thì không đánh dấu "đã tải", mở lại tháng đó sẽ tự thử lại.
+
 ### Giao diện theo kích thước màn hình
 | Khổ màn hình | Bố cục |
 |------|-------|

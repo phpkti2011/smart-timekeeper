@@ -1,5 +1,5 @@
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { format, eachDayOfInterval, startOfMonth, endOfMonth, isSameDay, isSunday, isFuture, addMonths, subMonths, isSameMonth, parse, addMinutes } from 'date-fns';
 import {
   UserProfile,
@@ -55,6 +55,8 @@ interface Props {
   onAddSalaryChange: (data: { baseSalary: number; allowance: number; insuranceSalary: number; effectiveDate: string; reason: string }) => Promise<boolean>;
   onRequestCreate: (type: 'LEAVE' | 'ADVANCE' | 'OT' | 'SWAP', targetEmployee: UserProfile) => void;
   lockedMonths: string[]; // New prop
+  /** Tải dữ liệu tháng cũ (ngoài 3 tháng nạp sẵn) khi Admin lùi tháng */
+  onFetchMonthData?: (month: Date) => Promise<void>;
 }
 
 const getTimeSlots = (logs: AttendanceLog[]) => {
@@ -100,7 +102,8 @@ export const AdminEmployeeDetail: React.FC<Props> = ({
   onRequestCreate,
   onAddSalaryChange,
   onDeleteSalaryChange,
-  lockedMonths
+  lockedMonths,
+  onFetchMonthData
 }) => {
 
   const [activeTab, setActiveTab] = useState<'ATTENDANCE' | 'PAYROLL' | 'ADJUST' | 'HISTORY'>('PAYROLL');
@@ -118,6 +121,11 @@ export const AdminEmployeeDetail: React.FC<Props> = ({
   // Employee switcher (đổi NV ngay trong cửa sổ, không cần quay lại)
   const [isSwitcherOpen, setIsSwitcherOpen] = useState(false);
   const [switcherSearch, setSwitcherSearch] = useState('');
+
+  // Lùi về tháng ngoài khoảng nạp sẵn mà không tải thì bảng công trống, lương sai
+  useEffect(() => {
+    if (onFetchMonthData) onFetchMonthData(selectedMonth);
+  }, [selectedMonth, onFetchMonthData]);
 
   const handlePrevMonth = () => setSelectedMonth(subMonths(selectedMonth, 1));
   const handleNextMonth = () => setSelectedMonth(addMonths(selectedMonth, 1));

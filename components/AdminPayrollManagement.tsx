@@ -27,7 +27,7 @@ interface Props {
     onBulkSaveBonus: (items: Omit<BonusFine, 'id'>[]) => Promise<void>;
     onDeleteBonusBatch: (ids: string[]) => Promise<boolean>; // false = CSDL không xoá được
     lockedMonths: string[];
-    onFetchMonthData?: (month: Date) => Promise<void>;
+    onFetchMonthData?: (month: Date, opts?: { withLateHistory?: boolean }) => Promise<void>;
 }
 
 export const AdminPayrollManagement: React.FC<Props> = ({
@@ -81,7 +81,8 @@ export const AdminPayrollManagement: React.FC<Props> = ({
 
     // 2a. Lazy-load data for selected month if needed
     useEffect(() => {
-        if (onFetchMonthData) onFetchMonthData(selectedMonth);
+        // Kèm bản rút gọn 5 tháng trước để cảnh báo "trễ 3/6 tháng liên tiếp" đúng
+    if (onFetchMonthData) onFetchMonthData(selectedMonth, { withLateHistory: true });
     }, [selectedMonth, onFetchMonthData]);
 
     // Nhân viên thuộc bảng lương của THÁNG ĐANG XEM (không phải của hôm nay):

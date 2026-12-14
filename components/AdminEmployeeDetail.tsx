@@ -55,8 +55,8 @@ interface Props {
   onAddSalaryChange: (data: { baseSalary: number; allowance: number; insuranceSalary: number; effectiveDate: string; reason: string }) => Promise<boolean>;
   onRequestCreate: (type: 'LEAVE' | 'ADVANCE' | 'OT' | 'SWAP', targetEmployee: UserProfile) => void;
   lockedMonths: string[]; // New prop
-  /** Tải dữ liệu tháng cũ (ngoài 3 tháng nạp sẵn) khi Admin lùi tháng */
-  onFetchMonthData?: (month: Date) => Promise<void>;
+  /** Tải dữ liệu tháng đang xem (app chỉ nạp sẵn tháng hiện tại) */
+  onFetchMonthData?: (month: Date, opts?: { withLateHistory?: boolean }) => Promise<void>;
 }
 
 const getTimeSlots = (logs: AttendanceLog[]) => {
@@ -124,7 +124,8 @@ export const AdminEmployeeDetail: React.FC<Props> = ({
 
   // Lùi về tháng ngoài khoảng nạp sẵn mà không tải thì bảng công trống, lương sai
   useEffect(() => {
-    if (onFetchMonthData) onFetchMonthData(selectedMonth);
+    // Kèm bản rút gọn 5 tháng trước để cảnh báo "trễ 3/6 tháng liên tiếp" đúng
+    if (onFetchMonthData) onFetchMonthData(selectedMonth, { withLateHistory: true });
   }, [selectedMonth, onFetchMonthData]);
 
   const handlePrevMonth = () => setSelectedMonth(subMonths(selectedMonth, 1));

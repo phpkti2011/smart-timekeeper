@@ -104,6 +104,38 @@ const LOCKED_MONTH_MSG = '🔒 THÁNG ĐÃ CHỐT LƯƠNG!\n\nKhông thể thự
  */
 const BONUS_DELETE_BLOCKED_MSG = '⚠️ KHÔNG XOÁ ĐƯỢC THƯỞNG/PHẠT.\n\nCơ sở dữ liệu từ chối quyền xoá (RLS).\nCần chạy file fix_bonuses_write_policies.sql trên Supabase → SQL Editor, rồi thử lại.';
 
+
+/** Dòng attendance_logs → AttendanceLog. Bản rút gọn (chỉ id/user_id/type/timestamp)
+ *  để vị trí/IP trống — chỉ dùng đếm trễ, mở xem tháng đó sẽ tải lại bản đầy đủ. */
+const mapLogRow = (l: any): AttendanceLog => ({
+  id: l.id,
+  userId: l.user_id,
+  type: l.type,
+  timestamp: new Date(l.timestamp),
+  location: { lat: l.location_lat, lng: l.location_lng },
+  ip: l.ip,
+  isValidLocation: l.is_valid_location,
+  note: l.note
+});
+
+/**
+ * Bộ lọc đơn thuộc một tháng theo NGÀY ÁP DỤNG, không theo ngày tạo: đơn nghỉ tạo
+ * từ tháng trước, đơn khai tăng ca gửi sang tháng sau vẫn phải thuộc tháng này.
+ *   OT / LATE / SWAP: cột date. LEAVE: khoảng start_date–end_date giao tháng.
+ *   ADVANCE / PROFILE: không có ngày áp dụng → theo created_at.
+ * Cột date có dòng lưu dạng giờ UTC (lệch về ngày hôm trước) nên nới mỗi đầu 1
+ * ngày. Lấy thừa không sao: các màn hình tự lọc theo ngày, ghép theo id.
+ */
+const monthRequestFilter = (month: Date): string => {
+  const start = startOfMonth(month);
+  const end = endOfMonth(month);
+  const wideStart = format(subDays(start, 1), 'yyyy-MM-dd');
+  const wideEnd = format(addDays(end, 1), 'yyyy-MM-dd');
+  return `and(date.gte.${wideStart},date.lte.${wideEnd}),` +
+    `and(type.eq.LEAVE,start_date.lte.${wideEnd},end_date.gte.${wideStart}),` +
+    `and(created_at.gte.${start.toISOString()},created_at.lte.${end.toISOString()})`;
+};
+
 const App: React.FC = () => {
   // Authentication State
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
@@ -358,30 +390,41 @@ const App: React.FC = () => {
   ]);
 
 
-  // === PERFORMANCE: Track which months have been loaded ===
+  // === PERFORMANCE: tải theo tháng ===
+  // Mở app chỉ tải THÁNG HIỆN TẠI. Xem tháng nào thì tải tháng đó (fetchMonthData).
   // Dùng ref thay vì state: fetchMonthData được gọi từ useEffect của nhiều màn
   // hình, đọc state qua closure cũ sẽ tải trùng hoặc bỏ sót. Ref luôn là giá trị mới nhất.
-  const loadedMonthsRef = useRef<Set<string>>(new Set());
+  const loadedMonthsRef = useRef<Set<string>>(new Set());          // đã tải ĐỦ
   const loadingMonthsRef = useRef<Map<string, Promise<void>>>(new Map());
-  const DEFAULT_MONTHS_TO_LOAD = 3;
+  const lateLoadedMonthsRef = useRef<Set<string>>(new Set());      // đã tải bản rút gọn cho cảnh báo trễ
+  // Mỗi lần fetchAllData làm mới toàn bộ thì tăng thế hệ: lần tải tháng nào bắt
+  // đầu từ thế hệ cũ sẽ bị bỏ, tránh ghép dữ liệu cũ vào rồi đánh dấu "đã tải".
+  const dataGenRef = useRef(0);
+  const refreshPromiseRef = useRef<Promise<void> | null>(null);
 
-  const fetchAllData = async () => {
+  const fetchAllData = (): Promise<void> => {
+    dataGenRef.current++;
+    const gen = dataGenRef.current;
+    loadedMonthsRef.current = new Set();
+    loadingMonthsRef.current = new Map();
+    lateLoadedMonthsRef.current = new Set();
+    const p = fetchAllDataInner().finally(() => {
+      if (dataGenRef.current === gen) {
+        loadedMonthsRef.current.add(format(new Date(), 'yyyy-MM'));
+        refreshPromiseRef.current = null;
+      }
+    });
+    refreshPromiseRef.current = p;
+    return p;
+  };
+
+  const fetchAllDataInner = async () => {
     setLoadingLocation(true);
 
-    // Mốc tải mặc định = NGÀY 1 của tháng cách đây 3 tháng. Trước đây lấy "hôm nay
-    // lùi 3 tháng" (vd 14/09) nhưng vẫn đánh dấu cả tháng 09 là đã tải → ngày
-    // 01–13/09 không bao giờ được tải, bảng công/lương tháng đó thiếu ngày đi làm.
-    const cutoffDate = startOfMonth(subMonths(new Date(), DEFAULT_MONTHS_TO_LOAD));
+    // Chỉ tải từ NGÀY 1 tháng hiện tại. Tháng cũ tải khi mở xem (fetchMonthData).
+    const cutoffDate = startOfMonth(new Date());
     const cutoffISO = cutoffDate.toISOString();
     const cutoffDateStr = format(cutoffDate, 'yyyy-MM-dd');
-
-    // Mark initial months as loaded
-    const initialMonths = new Set<string>();
-    for (let i = 0; i <= DEFAULT_MONTHS_TO_LOAD; i++) {
-      initialMonths.add(format(subMonths(new Date(), i), 'yyyy-MM'));
-    }
-    loadedMonthsRef.current = initialMonths;
-    loadingMonthsRef.current = new Map();
 
     try {
       // 1. Fetch Employees — Admin lấy hồ sơ đầy đủ; nhân viên thường chỉ lấy
@@ -440,19 +483,7 @@ const App: React.FC = () => {
 
       console.log(`FETCH COMPLETE: Retrieved ${allFetchedLogs.length} logs in ${page + 1} pages.`);
 
-      if (allFetchedLogs.length > 0) {
-        const mappedLogs: AttendanceLog[] = allFetchedLogs.map((l: any) => ({
-          id: l.id,
-          userId: l.user_id,
-          type: l.type,
-          timestamp: new Date(l.timestamp),
-          location: { lat: l.location_lat, lng: l.location_lng },
-          ip: l.ip,
-          isValidLocation: l.is_valid_location,
-          note: l.note
-        }));
-        setLogs(mappedLogs);
-      }
+      setLogs(allFetchedLogs.map(mapLogRow));
 
       // 3. Fetch Salary Changes (History)
       const { data: salaryData } = await supabase.from('salary_changes').select('*');
@@ -468,7 +499,15 @@ const App: React.FC = () => {
       }
 
       // Nạp cả đơn chờ duyệt ngoài cửa sổ lịch sử, có phân trang.
-      const reqData = await fetchRecentAndPendingRequests(supabase, cutoffISO).catch((error: any) => {
+      // Cộng thêm đơn có NGÀY ÁP DỤNG trong tháng này nhưng tạo từ tháng trước
+      // (vd đơn khai tăng ca gửi trước cho ngày 01).
+      const reqData = await Promise.all([
+        fetchRecentAndPendingRequests(supabase, cutoffISO),
+        fetchAllRows(() => supabase.from('requests').select('*').or(monthRequestFilter(cutoffDate)))
+      ]).then(([recent, byDate]) => {
+        const seen = new Set(recent.map((r: any) => r.id));
+        return [...recent, ...byDate.filter((r: any) => !seen.has(r.id))];
+      }).catch((error: any) => {
         setRequestLoadError(`Không tải được danh sách đơn. Vui lòng tải lại. Chi tiết: ${error.message}`);
         throw error;
       });
@@ -646,17 +685,34 @@ const App: React.FC = () => {
     }
   };
 
-  // === LAZY-LOAD: Fetch data for a specific month (Admin xem tháng cũ) ===
-  const fetchMonthData = (month: Date): Promise<void> => {
+  // === LAZY-LOAD: xem tháng nào tải tháng đó ===
+  // withLateHistory: bảng lương / báo cáo trễ cần đếm trễ của 5 tháng TRƯỚC để
+  // cảnh báo "trễ 3/6 tháng liên tiếp". Các tháng đó chỉ tải bản RÚT GỌN (4 cột:
+  // id, nhân viên, loại chấm, giờ — đủ để tính trễ y hệt bản đầy đủ) thay vì cả dòng.
+  const fetchMonthData = async (month: Date, opts?: { withLateHistory?: boolean }): Promise<void> => {
+    // Đang làm mới toàn bộ thì chờ xong rồi mới tải, kẻo bị ghi đè
+    if (refreshPromiseRef.current) await refreshPromiseRef.current.catch(() => {});
+    const tasks: Promise<void>[] = [ensureMonthLoaded(month, 'full')];
+    if (opts?.withLateHistory) {
+      for (let i = 1; i <= 5; i++) tasks.push(ensureMonthLoaded(subMonths(month, i), 'late'));
+    }
+    await Promise.all(tasks);
+  };
+
+  const ensureMonthLoaded = (month: Date, mode: 'full' | 'late'): Promise<void> => {
     const monthKey = format(month, 'yyyy-MM');
     if (loadedMonthsRef.current.has(monthKey)) return Promise.resolve();
-    // Nhiều màn hình cùng gọi một tháng → dùng chung một lần tải
-    const inFlight = loadingMonthsRef.current.get(monthKey);
+    if (mode === 'late' && lateLoadedMonthsRef.current.has(monthKey)) return Promise.resolve();
+    // Nhiều màn hình cùng gọi một tháng → dùng chung một lần tải. Đang tải đủ thì
+    // bản rút gọn cũng chờ luôn lần đó.
+    const inFlight = loadingMonthsRef.current.get(`full:${monthKey}`)
+      || (mode === 'late' ? loadingMonthsRef.current.get(`late:${monthKey}`) : undefined);
     if (inFlight) return inFlight;
-    const p = loadMonthData(month, monthKey).finally(() => {
-      loadingMonthsRef.current.delete(monthKey);
+    const key = `${mode}:${monthKey}`;
+    const p = loadMonthData(month, monthKey, mode).finally(() => {
+      loadingMonthsRef.current.delete(key);
     });
-    loadingMonthsRef.current.set(monthKey, p);
+    loadingMonthsRef.current.set(key, p);
     return p;
   };
 
@@ -676,34 +732,25 @@ const App: React.FC = () => {
     }
   };
 
-  const loadMonthData = async (month: Date, monthKey: string) => {
+  const loadMonthData = async (month: Date, monthKey: string, mode: 'full' | 'late') => {
+    const gen = dataGenRef.current;
     const start = startOfMonth(month);
     const end = endOfMonth(month);
     const startISO = start.toISOString();
     const endISO = end.toISOString();
     const startDateStr = format(start, 'yyyy-MM-dd');
     const endDateStr = format(end, 'yyyy-MM-dd');
-    // Cột date của đơn có dòng lưu dạng giờ UTC (lệch về ngày hôm trước), nên nới
-    // mỗi đầu 1 ngày. Lấy thừa không sao: các màn hình tự lọc theo ngày, ghép theo id.
-    const wideStartStr = format(subDays(start, 1), 'yyyy-MM-dd');
-    const wideEndStr = format(addDays(end, 1), 'yyyy-MM-dd');
 
     let logRows: any[], reqRows: any[], bonusRows: any[], overrideRows: any[];
     try {
       [logRows, reqRows, bonusRows, overrideRows] = await Promise.all([
-        fetchAllRows(() => supabase.from('attendance_logs').select('*')
+        fetchAllRows(() => supabase.from('attendance_logs')
+          .select(mode === 'full' ? '*' : 'id,user_id,type,timestamp')
           .gte('timestamp', startISO).lte('timestamp', endISO)),
-        // Đơn lọc theo NGÀY ÁP DỤNG, không theo ngày tạo: đơn nghỉ tạo từ tháng
-        // trước, đơn khai tăng ca gửi sang tháng sau vẫn phải thuộc tháng này.
-        //   OT / LATE / SWAP: cột date. LEAVE: khoảng start_date–end_date giao tháng.
-        //   ADVANCE / PROFILE: không có ngày áp dụng → theo created_at.
-        fetchAllRows(() => supabase.from('requests').select('*').or(
-          `and(date.gte.${wideStartStr},date.lte.${wideEndStr}),` +
-          `and(type.eq.LEAVE,start_date.lte.${wideEndStr},end_date.gte.${wideStartStr}),` +
-          `and(created_at.gte.${startISO},created_at.lte.${endISO})`
-        )),
-        fetchAllRows(() => supabase.from('bonuses').select('*')
-          .gte('date', startDateStr).lte('date', endDateStr)),
+        fetchAllRows(() => supabase.from('requests').select('*').or(monthRequestFilter(month))),
+        mode === 'full'
+          ? fetchAllRows(() => supabase.from('bonuses').select('*').gte('date', startDateStr).lte('date', endDateStr))
+          : Promise.resolve([]),
         fetchAllRows(() => supabase.from('attendance_overrides').select('*')
           .gte('date', startDateStr).lte('date', endDateStr)),
       ]);
@@ -712,40 +759,40 @@ const App: React.FC = () => {
       console.error(`[MONTH ${monthKey}] Lỗi tải dữ liệu tháng:`, error);
       return;
     }
-    const logsRes = { data: logRows };
-    const reqsRes = { data: reqRows.filter((r: any) => r.type !== 'SWAP') };
-    const swapRes = { data: reqRows.filter((r: any) => r.type === 'SWAP') };
-    const bonusRes = { data: bonusRows };
-    const overrideRes = { data: overrideRows };
+    // Trong lúc tải đã có một lần làm mới toàn bộ → bỏ kết quả này
+    if (dataGenRef.current !== gen) return;
 
-    if (logsRes.data && logsRes.data.length > 0) {
-      const newLogs: AttendanceLog[] = logsRes.data.map((l: any) => ({
-        id: l.id, userId: l.user_id, type: l.type,
-        timestamp: new Date(l.timestamp),
-        location: { lat: l.location_lat, lng: l.location_lng },
-        ip: l.ip, isValidLocation: l.is_valid_location, note: l.note
-      }));
+    if (logRows.length > 0) {
+      const newLogs: AttendanceLog[] = logRows.map(mapLogRow);
       setLogs(prev => {
+        if (mode === 'full') {
+          // Bản đầy đủ THAY bản rút gọn cùng id (để có vị trí, IP, ghi chú)
+          const newIds = new Set(newLogs.map(l => l.id));
+          return [...prev.filter(l => !newIds.has(l.id)), ...newLogs];
+        }
         const existingIds = new Set(prev.map(l => l.id));
         return [...prev, ...newLogs.filter(l => !existingIds.has(l.id))];
       });
     }
 
-    if (reqsRes.data && reqsRes.data.length > 0) {
+    const reqsData = reqRows.filter((r: any) => r.type !== 'SWAP');
+    const swapData = reqRows.filter((r: any) => r.type === 'SWAP');
+
+    if (reqsData.length > 0) {
       const empData = employees;
       const mapReq = (r: any) => {
         const user = empData.find(p => p.id === r.user_id);
         return { userId: r.user_id, userName: user?.name || 'Unknown', userAvatar: user?.avatar || '', userRole: user?.role || 'Employee', createdAt: r.created_at ? new Date(r.created_at) : undefined, processedAt: r.processed_at ? new Date(r.processed_at) : undefined };
       };
-      const newOts = reqsRes.data.filter((r: any) => r.type === 'OT').map((r: any) => ({ ...mapReq(r), id: r.id, date: parseRequestDate(r.date), shift: r.shift, reason: r.reason, status: r.status, otStart: r.ot_start || null, otEnd: r.ot_end || null, otLocation: r.ot_location || 'OFFICE' }));
-      const newLates = reqsRes.data.filter((r: any) => r.type === 'LATE').map((r: any) => {
+      const newOts = reqsData.filter((r: any) => r.type === 'OT').map((r: any) => ({ ...mapReq(r), id: r.id, date: parseRequestDate(r.date), shift: r.shift, reason: r.reason, status: r.status, otStart: r.ot_start || null, otEnd: r.ot_end || null, otLocation: r.ot_location || 'OFFICE', rejectionReason: r.rejection_reason || null }));
+      const newLates = reqsData.filter((r: any) => r.type === 'LATE').map((r: any) => {
         const dateStr = r.date;
         let parsedDate = dateStr.length === 10 ? new Date(dateStr + 'T00:00:00') : (() => { const d = new Date(dateStr); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); })();
-        return { ...mapReq(r), id: r.id, date: parsedDate, reason: r.reason, status: r.status, minutesLate: r.minutes_late };
+        return { ...mapReq(r), id: r.id, date: parsedDate, reason: r.reason, status: r.status, minutesLate: r.minutes_late, rejectionReason: r.rejection_reason || null };
       });
-      const newLeaves = reqsRes.data.filter((r: any) => r.type === 'LEAVE').map((r: any) => mapLeaveRow(r, empData));
-      const newAdvances = reqsRes.data.filter((r: any) => r.type === 'ADVANCE').map((r: any) => ({ ...mapReq(r), id: r.id, date: new Date(r.created_at), amount: r.amount, reason: r.reason, status: r.status }));
-      const newProfiles = reqsRes.data.filter((r: any) => r.type === 'PROFILE').map((r: any) => mapProfileRow(r, empData));
+      const newLeaves = reqsData.filter((r: any) => r.type === 'LEAVE').map((r: any) => mapLeaveRow(r, empData));
+      const newAdvances = reqsData.filter((r: any) => r.type === 'ADVANCE').map((r: any) => ({ ...mapReq(r), id: r.id, date: new Date(r.created_at), amount: r.amount, reason: r.reason, status: r.status, rejectionReason: r.rejection_reason || null }));
+      const newProfiles = reqsData.filter((r: any) => r.type === 'PROFILE').map((r: any) => mapProfileRow(r, empData));
 
       if (newOts.length) setOtRequests(prev => { const ids = new Set(prev.map(r => r.id)); return [...prev, ...newOts.filter(r => !ids.has(r.id))]; });
       if (newLates.length) setLateRequests(prev => { const ids = new Set(prev.map(r => r.id)); return [...prev, ...newLates.filter(r => !ids.has(r.id))]; });
@@ -754,28 +801,30 @@ const App: React.FC = () => {
       if (newProfiles.length) setProfileRequests(prev => { const ids = new Set(prev.map(r => r.id)); return [...prev, ...newProfiles.filter(r => !ids.has(r.id))]; });
     }
 
-    if (swapRes.data && swapRes.data.length > 0) {
-      const newSwaps = swapRes.data.map((r: any) => mapSwapRow(r, employees));
+    if (swapData.length > 0) {
+      const newSwaps = swapData.map((r: any) => mapSwapRow(r, employees));
       setSwapRequests(prev => { const ids = new Set(prev.map(r => r.id)); return [...prev, ...newSwaps.filter(r => !ids.has(r.id))]; });
     }
 
-    if (bonusRes.data && bonusRes.data.length > 0) {
-      const newBonuses = bonusRes.data.map((b: any) => ({ id: b.id, userId: b.user_id, date: new Date(b.date), amount: b.amount, type: b.type, reason: b.reason, createdAt: b.created_at ? new Date(b.created_at) : undefined }));
+    if (bonusRows.length > 0) {
+      const newBonuses = bonusRows.map((b: any) => ({ id: b.id, userId: b.user_id, date: new Date(b.date), amount: b.amount, type: b.type, reason: b.reason, createdAt: b.created_at ? new Date(b.created_at) : undefined }));
       setBonuses(prev => { const ids = new Set(prev.map(b => b.id)); return [...prev, ...newBonuses.filter(b => !ids.has(b.id))]; });
     }
 
-    if (overrideRes.data && overrideRes.data.length > 0) {
-      const newOverrides = overrideRes.data.map((o: any) => ({ id: o.id, userId: o.user_id, date: new Date(o.date), in1: o.in1, out1: o.out1, in2: o.in2, out2: o.out2, workDays: o.work_days, note: o.note }));
+    if (overrideRows.length > 0) {
+      const newOverrides = overrideRows.map((o: any) => ({ id: o.id, userId: o.user_id, date: new Date(o.date), in1: o.in1, out1: o.out1, in2: o.in2, out2: o.out2, workDays: o.work_days, note: o.note }));
       setOverrides(prev => { const ids = new Set(prev.map(o => o.id)); return [...prev, ...newOverrides.filter(o => !ids.has(o.id))]; });
     }
 
-    loadedMonthsRef.current.add(monthKey);
+    if (mode === 'full') loadedMonthsRef.current.add(monthKey);
+    else lateLoadedMonthsRef.current.add(monthKey);
   };
 
-  // Màn Lương của nhân viên lùi tháng cũng phải tải tháng đó (trước đây không gọi)
+  // Màn Lương của chính mình: chỉ tải khi đang mở màn đó (không tải lúc mở app),
+  // gồm tháng đang xem + bản rút gọn 5 tháng trước (cảnh báo trễ liên tiếp)
   useEffect(() => {
-    if (currentUser) fetchMonthData(currentSalaryMonth);
-  }, [currentSalaryMonth, currentUser?.id]);
+    if (currentUser && activeTab === 'salary') fetchMonthData(currentSalaryMonth, { withLateHistory: true });
+  }, [currentSalaryMonth, currentUser?.id, activeTab]);
 
   const mapBaseRequest = (req: any, allProfiles: any[]) => {
     const user = allProfiles?.find((p: any) => p.id === req.user_id);
